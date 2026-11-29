@@ -20,46 +20,45 @@ Replace Me, paid local inspections, WhatsApp automation, AI calling, payments, a
 - React + TypeScript + Vite
 - Tailwind CSS
 - Leaflet + OpenStreetMap
-- Supabase (PostgreSQL, Auth, Storage)
+- Supabase PostgreSQL, Auth and Storage
 - Vercel hosting
 
-## Development principles
-1. Never present demo data as real available rentals.
-2. Do not expose owners' private phone numbers or exact residential addresses publicly by default.
-3. Apply Supabase Row Level Security to all user-owned data.
-4. Keep secrets in environment variables; never commit credentials.
-5. Prefer small, reviewable commits and pull requests.
-6. Test build, mobile layouts, map interactions, authorization, and listing flows before release.
-
 ## Current status
-The first map-first frontend prototype is implemented on `main`. The founder has approved the current minimalist desktop and mobile design as the MVP visual baseline. The founder-provided preview confirms that OpenStreetMap tiles and sample rental price markers render in Google AI Studio.
+The map-first frontend is implemented and the founder-approved minimalist desktop/mobile design is the visual baseline. The current preview uses six clearly labelled local sample listings.
 
-The application currently uses six clearly labelled local sample listings. Supabase configuration is optional; without both environment variables, the app defaults to demo mode. Owner accounts, persistent property management, real contact delivery, security policies, and production launch remain future work.
+Backend integration is now in progress on `feature/m2-supabase-backend`. The initial SQL migration and setup guide are prepared, but they have not yet been applied to a live Supabase project. Until project credentials are configured, the app should remain in local demo mode.
 
-See [PROJECT_PLAN.md](./PROJECT_PLAN.md), [docs/DECISIONS.md](./docs/DECISIONS.md), and [docs/AI_STUDIO_WORKFLOW.md](./docs/AI_STUDIO_WORKFLOW.md).
+- [Project plan](./PROJECT_PLAN.md)
+- [Architecture decisions](./docs/DECISIONS.md)
+- [Supabase setup guide](./docs/SUPABASE_SETUP.md)
+- [Initial Supabase migration](./supabase/migrations/202611290001_initial_schema.sql)
+- [AI Studio workflow](./docs/AI_STUDIO_WORKFLOW.md)
 
-## Local Development & Hosting
+## Local Development
 
 ### Prerequisites
-- Node.js 20+ (tested on Node.js 22) and `npm`
+- Node.js 20+ and npm
 
-### Installation & Local Run
+### Installation and run
 ```bash
 npm install
-cp .env.example .env.local   # Optional in M1; do not commit .env.local
+cp .env.example .env.local
 npm run dev
 ```
-The local Vite server listens on `http://localhost:3000`.
+The local Vite server listens on `http://localhost:3000`. Supabase variables are optional for demo mode.
 
-### Quality Checks & Production Build
+### Quality scripts
 ```bash
 npm run typecheck
 npm run lint
 npm run build
 ```
-`npm run build` outputs a static bundle to `dist/`. These checks are configured; their successful execution still needs to be recorded before release.
+These scripts are configured. Their execution results must be recorded during release preparation.
 
-### Hosting (Vercel / Static Hosts)
-- **Build command:** `npm run build`
-- **Output directory:** `dist`
-- **Environment variables:** Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset for demo discovery, or configure them in your host's project settings for the backend milestone. Never commit secrets to Git.
+### Environment variables
+Set these in local `.env.local` or AI Studio's environment/secrets configuration:
+```dotenv
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+```
+Use only the Supabase Project URL and publishable key in the browser. Never expose `sb_secret_`, `service_role`, database passwords, or connection strings.
