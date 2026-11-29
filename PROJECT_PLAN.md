@@ -24,18 +24,23 @@ A person unfamiliar with Palam can open PalamNest on a phone, explore rental lis
 - [x] Founder approval of the current minimalist visual design
 - [ ] Formal QA is deferred by product-owner decision; do not block backend integration on the separate QA milestone.
 
-### M2 — Backend and accounts <status>In progress — schema prepared, Supabase project not yet connected</status>
-- [x] Draft initial Supabase migration with profiles, properties, public-safe view, contact requests, storage bucket and RLS policies
+### M2 — Backend and accounts <status>Database schema applied; app integration next</status>
+- [x] Create PalamNest Supabase project
+- [x] Apply initial SQL schema migration
+- [x] Verify profiles, properties and contact_requests tables with RLS enabled
+- [x] Verify public_properties view and property-images storage bucket
+- [x] Draft migration with public-safe view, contact requests, storage bucket and RLS policies
 - [x] Document Supabase project setup, credential handling and admin bootstrap
-- [ ] Create PalamNest Supabase project and apply migration
 - [ ] Add Supabase JS client using the publishable key
 - [ ] Implement email sign-up/sign-in/sign-out and profile loading
 - [ ] Keep public property browsing available without login
-- [ ] Read published listings from `public_properties`
+- [ ] Read published listings from public_properties
 - [ ] Require renter authentication before persistent contact requests
 - [ ] Add owner dashboard and owner-only property create/edit/delete/availability controls
 - [ ] Upload property photos to the owner-scoped Storage folder
 - [ ] Verify RLS behaviour for anon, renter, owner and admin roles
+
+**Database verification evidence:** On 30 November 2026, the founder shared Supabase SQL Editor screenshots showing the three expected public tables with `rowsecurity = true` and a five-object verification query returning the expected objects, including the public view and storage bucket. A subsequent duplicate-policy error occurred while attempting to rerun the migration; do not rerun the original migration. The verification query results are the source of truth.
 
 ### M3 — Trust and locality
 - [ ] Owner verification status and moderation UI
@@ -55,12 +60,13 @@ A person unfamiliar with Palam can open PalamNest on a phone, explore rental lis
 
 ## Backend design constraints
 - Do not expose Supabase secret/service-role keys in a browser, AI Studio prompt, or Git.
-- Public discovery reads only the public-safe `public_properties` view.
+- Public discovery reads only the public-safe public_properties view.
 - Public map pins use approximate coordinates, never exact home coordinates.
 - Profiles and contact requests are private to their users.
 - Owners can modify only their own listings; a listing must be approved/published before appearing publicly.
-- Owner-submitted listings default to `pending`; normal owners cannot set their own moderation status.
+- Owner-submitted listings default to pending; normal owners cannot set their own moderation status.
 - Demo mode continues to work when Supabase environment variables are absent.
+- A configured but failing Supabase backend must show an error; never silently fall back to sample listings.
 
 ## Acceptance criteria
 - A user can browse without creating an account.
