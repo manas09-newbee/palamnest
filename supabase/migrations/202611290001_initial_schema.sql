@@ -113,11 +113,9 @@ create table if not exists public.properties (
   floor_label text not null default '',
   preferred_tenants text not null default '',
   amenities text[] not null default '{}',
-  description_unused text,
   image_urls text[] not null default '{}',
   status text not null default 'pending'
     check (status in ('pending', 'published', 'rejected', 'archived')),
-  moderation_note text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
