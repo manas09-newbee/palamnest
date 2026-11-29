@@ -170,20 +170,48 @@ create policy "Properties: owner creates their own listing"
   on public.properties
   for insert
   to authenticated
-  with check (owner_id = (select auth.uid()));
+  with check (
+    owner_id = (select auth.uid())
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
+  );
 
 create policy "Properties: owner updates their own listing"
   on public.properties
   for update
   to authenticated
-  using (owner_id = (select auth.uid()))
-  with check (owner_id = (select auth.uid()));
+  using (
+    owner_id = (select auth.uid())
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
+  )
+  with check (
+    owner_id = (select auth.uid())
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
+  );
 
 create policy "Properties: owner deletes their own listing"
   on public.properties
   for delete
   to authenticated
-  using (owner_id = (select auth.uid()));
+  using (
+    owner_id = (select auth.uid())
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
+  );
 
 create trigger properties_set_updated_at
 before update on public.properties
