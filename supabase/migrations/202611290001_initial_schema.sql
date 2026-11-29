@@ -408,4 +408,9 @@ create policy "Property images: owner deletes own files"
   using (
     bucket_id = 'property-images'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
   );
