@@ -371,6 +371,11 @@ create policy "Property images: owner uploads to own folder"
   with check (
     bucket_id = 'property-images'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
   );
 
 create policy "Property images: owner updates own files"
@@ -380,10 +385,20 @@ create policy "Property images: owner updates own files"
   using (
     bucket_id = 'property-images'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
   )
   with check (
     bucket_id = 'property-images'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1 from public.profiles profile
+      where profile.id = (select auth.uid())
+        and profile.account_type in ('owner', 'admin')
+    )
   );
 
 create policy "Property images: owner deletes own files"
