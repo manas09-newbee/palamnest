@@ -2,6 +2,8 @@
 -- Apply once in Supabase SQL Editor or with Supabase CLI migrations.
 -- Public property coordinates are approximate locality-level pins, never exact home coordinates.
 
+begin;
+
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------------
@@ -414,3 +416,10 @@ create policy "Property images: owner deletes own files"
         and profile.account_type in ('owner', 'admin')
     )
   );
+
+-- Trigger-only functions should not be callable through the public Data API.
+revoke all on function public.set_updated_at() from public, anon, authenticated;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+revoke all on function public.assign_contact_request_owner() from public, anon, authenticated;
+
+commit;
