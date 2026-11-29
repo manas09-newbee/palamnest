@@ -35,3 +35,30 @@ Replace Me, paid local inspections, WhatsApp automation, AI calling, payments, a
 Repository foundation stage. See [PROJECT_PLAN.md](./PROJECT_PLAN.md) and [docs/DECISIONS.md](./docs/DECISIONS.md).
 
 The application scaffold will be added in the implementation milestone. Supabase keys must never be committed to tracked files.
+
+## Local Development & Hosting
+
+### Prerequisites
+- Node.js 20+ (tested on Node.js 22) and `npm`
+
+### Installation & Local Run
+```bash
+npm install
+cp .env.example .env.local   # Optional in M1; do not commit .env.local
+npm run dev
+```
+The local Vite server listens on `http://localhost:3000`.
+
+### Quality Checks & Production Build
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
+`npm run build` outputs a static bundle to `dist/`.
+
+### Hosting (Vercel / Static Hosts)
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
+- **Environment variables:** Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset for Milestone 1 demo discovery, or configure them in your host's project settings for Milestone 2 without committing secrets to Git.
+

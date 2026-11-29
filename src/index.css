@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-body);
+    color: #0f2942;
+    background-color: #f8fafc;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Leaflet price marker styling (Navy, White, subtle Green) */
+.palam-marker-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.palam-price-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #0f2942;
+  border: 1.5px solid #0f2942;
+  box-shadow: 0 2px 8px rgba(15, 41, 66, 0.16);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+.palam-price-pin:hover,
+.palam-price-pin.is-hovered {
+  transform: translateY(-2px);
+  background-color: #f0fdf4;
+  border-color: #15803d;
+  color: #0f2942;
+}
+
+.palam-price-pin.is-selected {
+  background-color: #0f2942;
+  color: #ffffff;
+  border-color: #15803d;
+  transform: scale(1.07);
+  box-shadow: 0 4px 14px rgba(15, 41, 66, 0.35);
+}
+
+.palam-price-pin.is-unavailable {
+  background-color: #f1f5f9;
+  color: #64748b;
+  border-color: #94a3b8;
+}
+
+.palam-facility-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: #15803d;
+  color: #ffffff;
+  border: 1px solid #ffffff;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 41, 66, 0.22);
+}
+
+.leaflet-container {
+  font-family: var(--font-body);
+  z-index: 1;
+}
