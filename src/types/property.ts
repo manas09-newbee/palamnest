@@ -12,7 +12,7 @@ export type RentRangeOption = 'all' | 'under-12k' | '12k-18k' | 'above-18k';
 
 export type AccountType = 'renter' | 'owner' | 'admin';
 export type PublicSignupAccountType = 'renter' | 'owner';
-export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'archived';
 
 export type FacilityCategory =
   | 'transit'
@@ -124,4 +124,5 @@ export interface UserProfile {
   email: string | null;
   fullName: string;
   accountType: AccountType;
+  profileVerified: boolean;
 }

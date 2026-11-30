@@ -24,8 +24,10 @@ export function Header({
   onOpenInquiries,
   onSignOut,
 }: HeaderProps) {
-  const isOwner =
-    profile?.accountType === 'owner' || profile?.accountType === 'admin';
+  const isOwner = Boolean(
+    profile?.profileVerified &&
+      (profile.accountType === 'owner' || profile.accountType === 'admin'),
+  );
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#0F2942] text-white">
@@ -120,7 +122,9 @@ export function Header({
                 <span className="hidden sm:inline text-xs text-slate-200 whitespace-nowrap">
                   {profile.fullName} ·{' '}
                   <span className="capitalize text-emerald-300 font-semibold">
-                    {profile.accountType}
+                    {profile.profileVerified
+                      ? profile.accountType
+                      : 'profile unverified'}
                   </span>
                 </span>
                 {isOwner && (

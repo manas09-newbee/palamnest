@@ -21,28 +21,29 @@ A person unfamiliar with Palam can open PalamNest on a phone, explore rental lis
 - [x] Demo records visibly labelled as sample data
 - [x] Loading, empty and error states
 - [x] Desktop split map/list layout and mobile Map/List switcher
-- [ ] Run and record `npm run typecheck`, `npm run lint`, and `npm run build`
+- [x] Run `npm run typecheck`, `npm run lint`, and `npm run build`
 - [ ] Smoke-test marker click, filters, reset/recenter, photo gallery and contact demo flow
 - [ ] Review browser console and failed network requests
 - [ ] Independent Claude code/security/UX review
 
 **Visual approval:** Founder approved the existing minimalist navy/white layout and desktop/mobile composition on 29 November 2026. Founder-provided Google AI Studio screenshots show OpenStreetMap tiles and rental price pins rendering. This is visual evidence from the preview, not a substitute for automated build checks or device/browser testing.
 
-### M2 — Backend and accounts
-- [ ] Supabase project configuration
-- [ ] Profiles and role model (renter, owner, admin)
-- [ ] Email authentication and protected owner routes
-- [ ] Properties and property image storage
-- [ ] RLS policies and authorization tests
-- [ ] Owner can create, edit, mark unavailable and delete own listing
-- [ ] Server-side validation and safe image upload constraints
+### M2 — Backend and accounts <status>Code implemented; live Supabase verification pending</status>
+- [x] Supabase project configuration (`GET /api/config` + `@supabase/supabase-js` singleton client)
+- [x] Profiles and fail-closed role verification (`renter`, `owner`, `admin` from `public.profiles`)
+- [x] Email authentication and protected owner routes
+- [x] Properties, `public_properties` view, and property image storage (`property-images` bucket)
+- [x] Incremental migration `202611300001_grant_property_id_owner_insert.sql` for owner-scoped `id`/`owner_id` inserts
+- [ ] Apply incremental migration and run live RLS/authorization & end-to-end CRUD tests against Supabase
+- [x] Owner can create, edit, mark unavailable and delete own listing in Owner Dashboard
+- [x] Client & database-constrained validation and safe image upload constraints (JPG/PNG/WebP, 5 MB max)
 
 ### M3 — Trust and locality
-- [ ] Persistent contact request workflow that does not reveal private phone by default
-- [ ] Owner verification status and moderation tools
-- [ ] Nearby facilities from an openly licensed provider
-- [ ] Show approximate straight-line distance; distinguish it from walking/driving route distance
-- [ ] Availability confirmation timestamp
+- [x] Persistent `contact_requests` workflow in Supabase Mode that does not reveal private phone by default
+- [ ] Owner verification status and admin moderation UI
+- [x] Nearby facilities from OpenStreetMap Overpass API (`osmFacilities.ts`)
+- [x] Show approximate straight-line distance; distinguish it from walking/driving route distance
+- [x] Availability confirmation timestamp
 - [ ] Report listing and admin review
 
 ### M4 — Release

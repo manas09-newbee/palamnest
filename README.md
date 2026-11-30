@@ -32,11 +32,11 @@ Replace Me, paid local inspections, WhatsApp automation, AI calling, payments, a
 6. Test build, mobile layouts, map interactions, authorization, and listing flows before release.
 
 ## Current status
-The first map-first frontend prototype is implemented on `main`. The founder has approved the current minimalist desktop and mobile design as the MVP visual baseline. The founder-provided preview confirms that OpenStreetMap tiles and sample rental price markers render in Google AI Studio.
+The map-first frontend and Milestone 2 Supabase backend integration are implemented. The founder has approved the minimalist desktop and mobile design as the MVP visual baseline (see [ADR-009](./docs/DECISIONS.md)), and founder-provided Google AI Studio preview screenshots confirm that OpenStreetMap tiles and rental price markers render.
 
-The application currently uses six clearly labelled local sample listings. Supabase configuration is optional; without both environment variables, the app defaults to demo mode. Owner accounts, persistent property management, real contact delivery, security policies, and production launch remain future work.
+When Supabase environment variables are unset, the application automatically runs in **Demo Mode** with six clearly labelled local sample listings. When configured, PalamNest connects to Supabase (`public_properties`, Supabase Auth, Owner Dashboard property CRUD, `property-images` Storage uploads, and RLS-protected `contact_requests`) without silently falling back to demo data on database errors.
 
-See [PROJECT_PLAN.md](./PROJECT_PLAN.md), [docs/DECISIONS.md](./docs/DECISIONS.md), and [docs/AI_STUDIO_WORKFLOW.md](./docs/AI_STUDIO_WORKFLOW.md).
+See [PROJECT_PLAN.md](./PROJECT_PLAN.md), [docs/DECISIONS.md](./docs/DECISIONS.md), [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md), and [docs/AI_STUDIO_WORKFLOW.md](./docs/AI_STUDIO_WORKFLOW.md).
 
 ## Local Development & Hosting
 
@@ -46,20 +46,21 @@ See [PROJECT_PLAN.md](./PROJECT_PLAN.md), [docs/DECISIONS.md](./docs/DECISIONS.m
 ### Installation & Local Run
 ```bash
 npm install
-cp .env.example .env.local   # Optional in M1; do not commit .env.local
+cp .env.example .env.local   # Optional; defaults to Demo Mode when unset
 npm run dev
 ```
-The local Vite server listens on `http://localhost:3000`.
+`npm run dev` runs `server.ts` (Express + Vite middlewares) on `http://localhost:3000`.
+`GET /api/config` reads `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` (with `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` fallback) from server-side `process.env` and never exposes `service_role` or `sb_secret_` keys.
 
 ### Quality Checks & Production Build
 ```bash
 npm run typecheck
 npm run lint
 npm run build
+npm start
 ```
-`npm run build` outputs a static bundle to `dist/`. These checks are configured; their successful execution still needs to be recorded before release.
+`npm run build` outputs the frontend bundle to `dist/`, and `npm start` serves both `GET /api/config` and `dist/`.
 
-### Hosting (Vercel / Static Hosts)
-- **Build command:** `npm run build`
-- **Output directory:** `dist`
-- **Environment variables:** Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset for demo discovery, or configure them in your host's project settings for the backend milestone. Never commit secrets to Git.
+### Hosting (Full-Stack Node / Static Hosts)
+- **Full-stack Node host (Google AI Studio / Cloud Run):** Run `npm run build` then `npm start`, setting `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as server environment variables.
+- **Static host (Vercel):** Build command `npm run build`, output directory `dist`, and leave `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` unset for demo discovery or configure them using the same Project URL and Publishable Key. Never commit secrets to Git.

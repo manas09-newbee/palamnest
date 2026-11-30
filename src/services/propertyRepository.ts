@@ -56,8 +56,9 @@ interface RawPropertyRow {
 }
 
 function normalizeApprovalStatus(raw: string | null | undefined): ApprovalStatus {
-  if (raw === 'approved' || raw === 'published') return 'approved';
+  if (raw === 'published' || raw === 'approved') return 'approved';
   if (raw === 'rejected') return 'rejected';
+  if (raw === 'archived') return 'archived';
   return 'pending';
 }
 
@@ -267,7 +268,7 @@ export async function createOwnerProperty(
       approx_lat: input.approxLat,
       approx_lng: input.approxLng,
       available: input.available,
-      availability_confirmed_at: new Date().toISOString().slice(0, 10),
+      availability_confirmed_at: new Date().toISOString(),
       image_urls: input.imageUrls,
     })
     .select('*')
@@ -311,7 +312,7 @@ export async function updateOwnerProperty(
       approx_lat: input.approxLat,
       approx_lng: input.approxLng,
       available: input.available,
-      availability_confirmed_at: new Date().toISOString().slice(0, 10),
+      availability_confirmed_at: new Date().toISOString(),
       image_urls: input.imageUrls,
     })
     .eq('id', propertyId)
@@ -342,7 +343,7 @@ export async function toggleOwnerPropertyAvailability(
     .from('properties')
     .update({
       available,
-      availability_confirmed_at: new Date().toISOString().slice(0, 10),
+      availability_confirmed_at: new Date().toISOString(),
     })
     .eq('id', propertyId)
     .eq('owner_id', ownerId)

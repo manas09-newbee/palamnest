@@ -19,13 +19,6 @@ export interface SignUpResult {
   needsEmailConfirmation: boolean;
 }
 
-function normalizeAccountType(raw: unknown): AccountType {
-  if (raw === 'owner' || raw === 'renter' || raw === 'admin') {
-    return raw;
-  }
-  return 'renter';
-}
-
 export async function signUpUser({
   fullName,
   email,
@@ -101,31 +94,37 @@ interface RawProfileRow {
   id: string;
   full_name?: string | null;
   account_type?: string | null;
-  role?: string | null;
-  email?: string | null;
+}
+
+function parseVerifiedAccountType(raw: unknown): AccountType | null {
+  if (raw === 'owner' || raw === 'renter' || raw === 'admin') {
+    return raw;
+  }
+  return null;
 }
 
 export async function loadUserProfile(user: User): Promise<UserProfile> {
   const client = getSupabaseClient();
   const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-  const fallbackName =
+  const fallbackDisplayName =
     typeof metadata.full_name === 'string' && metadata.full_name.trim()
       ? metadata.full_name.trim()
       : user.email?.split('@')[0] ?? 'PalamNest User';
-  const fallbackType = normalizeAccountType(metadata.account_type);
 
+  // Fail closed: never grant owner/admin privileges unless verified from public.profiles
   if (!client) {
     return {
       id: user.id,
       email: user.email ?? null,
-      fullName: fallbackName,
-      accountType: fallbackType,
+      fullName: fallbackDisplayName,
+      accountType: 'renter',
+      profileVerified: false,
     };
   }
 
   const { data, error } = await client
     .from('profiles')
-    .select('*')
+    .select('id, full_name, account_type')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -133,16 +132,29 @@ export async function loadUserProfile(user: User): Promise<UserProfile> {
     return {
       id: user.id,
       email: user.email ?? null,
-      fullName: fallbackName,
-      accountType: fallbackType,
+      fullName: fallbackDisplayName,
+      accountType: 'renter',
+      profileVerified: false,
     };
   }
 
   const row = data as RawProfileRow;
+  const verifiedAccountType = parseVerifiedAccountType(row.account_type);
+  if (!verifiedAccountType) {
+    return {
+      id: row.id || user.id,
+      email: user.email ?? null,
+      fullName: row.full_name?.trim() || fallbackDisplayName,
+      accountType: 'renter',
+      profileVerified: false,
+    };
+  }
+
   return {
     id: row.id,
-    email: row.email ?? user.email ?? null,
-    fullName: row.full_name?.trim() || fallbackName,
-    accountType: normalizeAccountType(row.account_type ?? row.role ?? fallbackType),
+    email: user.email ?? null,
+    fullName: row.full_name?.trim() || fallbackDisplayName,
+    accountType: verifiedAccountType,
+    profileVerified: true,
   };
 }

@@ -260,19 +260,24 @@ export function App() {
         onSignOut={() => void handleSignOut()}
       />
 
-      {configWarning && (
+      {(configWarning || (profile && !profile.profileVerified)) && (
         <div
           role="alert"
           className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 sm:px-6"
         >
           <div className="mx-auto flex max-w-[1440px] items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-800" />
-            <span>{configWarning}</span>
+            <span>
+              {configWarning ??
+                'Signed in, but your database profile could not be verified. Owner dashboard access stays locked until your profile loads.'}
+            </span>
           </div>
         </div>
       )}
 
-      {activeView === 'owner-dashboard' && profile ? (
+      {activeView === 'owner-dashboard' &&
+      profile?.profileVerified &&
+      (profile.accountType === 'owner' || profile.accountType === 'admin') ? (
         <OwnerDashboard
           profile={profile}
           onBackToMap={() => setActiveView('discover')}

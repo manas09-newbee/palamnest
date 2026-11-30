@@ -124,6 +124,12 @@ function approvalLabel(status: OwnerPropertyRecord['approvalStatus']): {
       className: 'text-red-700',
     };
   }
+  if (status === 'archived') {
+    return {
+      text: 'Archived (hidden from map)',
+      className: 'text-slate-600',
+    };
+  }
   return {
     text: 'Pending admin approval',
     className: 'text-amber-800',
@@ -378,7 +384,10 @@ export function OwnerDashboard({
     }
   };
 
-  if (profile.accountType !== 'owner' && profile.accountType !== 'admin') {
+  if (
+    !profile.profileVerified ||
+    (profile.accountType !== 'owner' && profile.accountType !== 'admin')
+  ) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
@@ -386,8 +395,19 @@ export function OwnerDashboard({
             Owner access required
           </h1>
           <p className="text-sm text-slate-600">
-            Your account is registered as <strong>{profile.accountType}</strong>.
-            Only property owner accounts can submit and manage rental listings.
+            {!profile.profileVerified ? (
+              <>
+                Your account profile could not be verified from the database, so
+                owner permissions remain locked. Please refresh or sign in
+                again.
+              </>
+            ) : (
+              <>
+                Your account is registered as{' '}
+                <strong>{profile.accountType}</strong>. Only property owner
+                accounts can submit and manage rental listings.
+              </>
+            )}
           </p>
           <button
             type="button"
