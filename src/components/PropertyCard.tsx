@@ -60,8 +60,12 @@ export function PropertyCard({
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
           <div>
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-semibold text-amber-800">
-                DEMO DATA · Sample listing
+              <span
+                className={`truncate font-semibold ${
+                  listing.isDemo ? 'text-amber-800' : 'text-slate-500'
+                }`}
+              >
+                {listing.isDemo ? 'DEMO DATA · Sample listing' : 'Approved listing'}
               </span>
               <span
                 className={`shrink-0 font-semibold ${

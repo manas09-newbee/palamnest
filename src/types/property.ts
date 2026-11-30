@@ -10,6 +10,10 @@ export type FurnishingOption = 'Furnished' | 'Semi-Furnished' | 'Unfurnished';
 
 export type RentRangeOption = 'all' | 'under-12k' | '12k-18k' | 'above-18k';
 
+export type AccountType = 'renter' | 'owner' | 'admin';
+export type PublicSignupAccountType = 'renter' | 'owner';
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+
 export type FacilityCategory =
   | 'transit'
   | 'healthcare'
@@ -56,6 +60,33 @@ export interface PropertyListing {
   isDemo: boolean;
 }
 
+export interface OwnerPropertyRecord extends PropertyListing {
+  ownerId: string;
+  approvalStatus: ApprovalStatus;
+  createdAt?: string;
+}
+
+export interface OwnerPropertyInput {
+  id?: string;
+  title: string;
+  locality: string;
+  landmarkHint: string;
+  monthlyRent: number;
+  securityDeposit: number;
+  bhk: BhkOption;
+  propertyType: PropertyType;
+  furnishing: FurnishingOption;
+  floorLabel: string;
+  areaSqFt: number;
+  preferredTenants: string;
+  amenities: string[];
+  description: string;
+  approxLat: number;
+  approxLng: number;
+  available: boolean;
+  imageUrls: string[];
+}
+
 export interface PropertyFilters {
   search: string;
   rentRange: RentRangeOption;
@@ -73,4 +104,24 @@ export interface ContactRequestPayload {
   householdType: string;
   message: string;
   submittedAt: string;
+}
+
+export interface ContactRequestRecord {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  renterId: string;
+  ownerId: string;
+  renterName: string;
+  moveInWindow: string;
+  householdType: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string | null;
+  fullName: string;
+  accountType: AccountType;
 }

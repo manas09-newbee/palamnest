@@ -117,8 +117,12 @@ export function PropertyDetailPanel({
           Back to results
         </button>
 
-        <span className="text-xs font-semibold text-amber-800">
-          DEMO DATA · Sample property
+        <span
+          className={`text-xs font-semibold ${
+            listing.isDemo ? 'text-amber-800' : 'text-emerald-700'
+          }`}
+        >
+          {listing.isDemo ? 'DEMO DATA · Sample property' : 'Approved property'}
         </span>
       </div>
 
@@ -178,7 +182,13 @@ export function PropertyDetailPanel({
         {/* Heading & status */}
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-            <span className="font-semibold text-amber-800">DEMO DATA</span>
+            <span
+              className={`font-semibold ${
+                listing.isDemo ? 'text-amber-800' : 'text-[#0F2942]'
+              }`}
+            >
+              {listing.isDemo ? 'DEMO DATA' : 'Verified listing'}
+            </span>
             <span aria-hidden="true">·</span>
             <span
               className={

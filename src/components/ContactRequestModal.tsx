@@ -1,20 +1,31 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, ShieldCheck, X } from 'lucide-react';
-import type { ContactRequestPayload, PropertyListing } from '../types/property';
+import { CheckCircle2, Lock, ShieldCheck, X } from 'lucide-react';
+import type {
+  ContactRequestPayload,
+  PropertyListing,
+  UserProfile,
+} from '../types/property';
+import type { DataSourceMode } from '../services/supabaseConfig';
 import { formatInr } from '../utils/distance';
 
 interface ContactRequestModalProps {
+  mode: DataSourceMode;
+  profile: UserProfile | null;
   listing: PropertyListing | null;
   onClose: () => void;
+  onRequireAuth: () => void;
   onSubmit: (payload: ContactRequestPayload) => Promise<void> | void;
 }
 
 export function ContactRequestModal({
+  mode,
+  profile,
   listing,
   onClose,
+  onRequireAuth,
   onSubmit,
 }: ContactRequestModalProps) {
-  const [renterName, setRenterName] = useState('');
+  const [renterName, setRenterName] = useState(profile?.fullName ?? '');
   const [moveInWindow, setMoveInWindow] = useState('Within 15 days');
   const [householdType, setHouseholdType] = useState('Working professional');
   const [message, setMessage] = useState('');
@@ -24,9 +35,13 @@ export function ContactRequestModal({
 
   if (!listing) return null;
 
+  const requiresAuth = mode === 'supabase' && !profile;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!renterName.trim() || !message.trim() || submitting) return;
+    if (requiresAuth || !renterName.trim() || !message.trim() || submitting) {
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError(null);
@@ -70,7 +85,8 @@ export function ContactRequestModal({
               Request owner contact
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
-              DEMO DATA · {listing.title} · {formatInr(listing.monthlyRent)}/mo
+              {listing.isDemo ? 'DEMO DATA · ' : ''}
+              {listing.title} · {formatInr(listing.monthlyRent)}/mo
             </p>
           </div>
 
@@ -84,7 +100,46 @@ export function ContactRequestModal({
           </button>
         </div>
 
-        {submitted ? (
+        {requiresAuth ? (
+          <div className="p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <Lock
+                className="mt-0.5 h-6 w-6 shrink-0 text-[#0F2942]"
+                aria-hidden="true"
+              />
+              <div>
+                <h3 className="font-display text-base font-semibold text-[#0F2942]">
+                  Sign in required to contact owners
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                  To protect property owners from spam and keep enquiries
+                  private, please sign in or create a renter account before
+                  sending a contact request.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onRequireAuth();
+                }}
+                className="rounded-lg bg-[#0F2942] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173B5E] cursor-pointer"
+              >
+                Sign In / Register
+              </button>
+            </div>
+          </div>
+        ) : submitted ? (
           <div className="p-6 space-y-4">
             <div className="flex items-start gap-3">
               <CheckCircle2
@@ -93,12 +148,14 @@ export function ContactRequestModal({
               />
               <div>
                 <h3 className="font-display text-base font-semibold text-[#0F2942]">
-                  Demo contact request recorded
+                  {mode === 'supabase'
+                    ? 'Contact request sent'
+                    : 'Demo contact request recorded'}
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                  This preview demonstrates PalamNest&apos;s privacy-conscious
-                  inquiry workflow. Because this is DEMO DATA, no message was
-                  sent to an external owner.
+                  {mode === 'supabase'
+                    ? 'Your enquiry has been saved securely and is visible only to you and the property owner.'
+                    : "This preview demonstrates PalamNest's privacy-conscious inquiry workflow. Because this is DEMO DATA, no message was sent to an external owner."}
                 </p>
               </div>
             </div>

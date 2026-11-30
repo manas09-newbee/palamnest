@@ -8,7 +8,10 @@ import type {
   RentRangeOption,
 } from '../types/property';
 
+import type { DataSourceMode } from '../services/supabaseConfig';
+
 interface FilterBarProps {
+  mode: DataSourceMode;
   filters: PropertyFilters;
   onChange: (next: PropertyFilters) => void;
   onReset: () => void;
@@ -38,6 +41,7 @@ const FURNISHING_OPTIONS: Array<FurnishingOption | 'all'> = [
 ];
 
 export function FilterBar({
+  mode,
   filters,
   onChange,
   onReset,
@@ -192,7 +196,11 @@ export function FilterBar({
           <span aria-hidden="true">·</span>
           <span>Palam, Delhi</span>
           <span aria-hidden="true">·</span>
-          <span className="font-semibold text-amber-800">DEMO DATA</span>
+          {mode === 'demo' ? (
+            <span className="font-semibold text-amber-800">DEMO DATA</span>
+          ) : (
+            <span className="font-semibold text-emerald-700">Live data</span>
+          )}
         </div>
       </div>
     </section>

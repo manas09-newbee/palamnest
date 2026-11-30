@@ -5,7 +5,10 @@ import type { NearbyFacility, PropertyListing } from '../types/property';
 import { PALAM_CENTER, PALAM_DEFAULT_ZOOM } from '../data/palamData';
 import { formatInr, formatStraightLineDistance } from '../utils/distance';
 
+import type { DataSourceMode } from '../services/supabaseConfig';
+
 interface PalamMapProps {
+  mode: DataSourceMode;
   listings: PropertyListing[];
   nearbyFacilities: NearbyFacility[];
   selectedId: string | null;
@@ -15,6 +18,7 @@ interface PalamMapProps {
 }
 
 export function PalamMap({
+  mode,
   listings,
   nearbyFacilities,
   selectedId,
@@ -229,9 +233,11 @@ export function PalamMap({
 
       {/* Bottom-left privacy & demo notice */}
       <div className="pointer-events-none absolute bottom-3 left-3 z-[400] max-w-xs rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-[11px] leading-snug text-slate-700 shadow-sm">
-        <span className="font-semibold text-amber-800">DEMO DATA:</span> Pins
-        mark approximate Palam neighbourhoods only. Exact house addresses are
-        never shown publicly.
+        {mode === 'demo' && (
+          <span className="font-semibold text-amber-800">DEMO DATA: </span>
+        )}
+        Pins mark approximate Palam neighbourhoods only. Exact house addresses
+        are never shown publicly.
       </div>
 
       {tileError && (
