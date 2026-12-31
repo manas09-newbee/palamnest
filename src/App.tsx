@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AlertTriangle,
   Home,
@@ -15,15 +23,28 @@ import { PalamMap } from './components/PalamMap';
 import { ContactRequestModal } from './components/ContactRequestModal';
 import { InfoModal, type ActiveInfoModal } from './components/InfoModal';
 import { AuthModal } from './components/AuthModal';
-import { OwnerDashboard } from './components/OwnerDashboard';
 import { InquiriesModal } from './components/InquiriesModal';
-import { createPropertyRepository } from './services/propertyRepository';
+import { ProfileModal } from './components/ProfileModal';
+import { ReportListingModal } from './components/ReportListingModal';
+import {
+  createPropertyRepository,
+  fetchMyContactRequests,
+  fetchSavedListingIds,
+  saveListing,
+  unsaveListing,
+} from './services/propertyRepository';
 import {
   loadRuntimeSupabaseConfig,
   type DataSourceMode,
 } from './services/supabaseConfig';
 import { initializeSupabaseClient } from './services/supabaseClient';
 import { loadUserProfile, signOutUser } from './services/authService';
+import {
+  DEFAULT_FILTERS,
+  parseUrlState,
+  serializeUrlState,
+  type AppActiveView,
+} from './utils/urlState';
 import type {
   ContactRequestPayload,
   NearbyFacility,
@@ -32,31 +53,62 @@ import type {
   UserProfile,
 } from './types/property';
 
-const DEFAULT_FILTERS: PropertyFilters = {
-  search: '',
-  rentRange: 'all',
-  bhk: 'all',
-  propertyType: 'all',
-  furnishing: 'all',
-  onlyAvailable: true,
-};
+const OwnerDashboard = lazy(() =>
+  import('./components/OwnerDashboard').then((m) => ({
+    default: m.OwnerDashboard,
+  })),
+);
+const AdminDashboard = lazy(() =>
+  import('./components/AdminDashboard').then((m) => ({
+    default: m.AdminDashboard,
+  })),
+);
+
+const SAVED_STORAGE_KEY = 'palamnest-saved-listings';
+
+function readLocalSavedIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalSavedIds(ids: string[]): void {
+  try {
+    window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
 
 export function App() {
+  const initialUrlState = useMemo(() => parseUrlState(window.location.search), []);
+
   const [configLoading, setConfigLoading] = useState(true);
   const [dataMode, setDataMode] = useState<DataSourceMode>('demo');
   const [configWarning, setConfigWarning] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [activeView, setActiveView] = useState<'discover' | 'owner-dashboard'>(
-    'discover',
+  const [activeView, setActiveView] = useState<AppActiveView>(
+    initialUrlState.activeView,
   );
 
   const [isLoadingListings, setIsLoadingListings] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [listings, setListings] = useState<PropertyListing[]>([]);
 
-  const [filters, setFilters] = useState<PropertyFilters>(DEFAULT_FILTERS);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<PropertyFilters>(
+    initialUrlState.filters,
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialUrlState.selectedId,
+  );
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [nearbyFacilities, setNearbyFacilities] = useState<NearbyFacility[]>(
     [],
@@ -65,10 +117,18 @@ export function App() {
     null,
   );
 
-  const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
+  const [savedIds, setSavedIds] = useState<string[]>(() => readLocalSavedIds());
+  const [requestedListingIds, setRequestedListingIds] = useState<string[]>([]);
+
+  const [mobileView, setMobileView] = useState<'map' | 'list'>(
+    initialUrlState.selectedId ? 'list' : 'map',
+  );
   const [recenterSignal, setRecenterSignal] = useState(0);
 
   const [contactListing, setContactListing] = useState<PropertyListing | null>(
+    null,
+  );
+  const [reportListing, setReportListing] = useState<PropertyListing | null>(
     null,
   );
   const [infoModal, setInfoModal] = useState<ActiveInfoModal>(null);
@@ -77,7 +137,12 @@ export function App() {
     null,
   );
   const [inquiriesOpen, setInquiriesOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [authActionError, setAuthActionError] = useState<string | null>(null);
   const [demoRequests, setDemoRequests] = useState<ContactRequestPayload[]>([]);
+
+  const isPoppingHistoryRef = useRef(false);
+  const lastProfileUserIdRef = useRef<string | null>(null);
 
   // 1. Load runtime configuration from /api/config and initialize single Supabase client + auth listener
   useEffect(() => {
@@ -95,25 +160,24 @@ export function App() {
         setDataMode('supabase');
 
         const {
-          data: { session },
-        } = await client.auth.getSession();
-
-        if (!active) return;
-        if (session?.user) {
-          const userProfile = await loadUserProfile(session.user);
-          if (active) setProfile(userProfile);
-        }
-
-        const {
           data: { subscription },
         } = client.auth.onAuthStateChange((_event, nextSession) => {
           if (!active) return;
-          if (nextSession?.user) {
-            void loadUserProfile(nextSession.user).then((loaded) => {
-              if (active) setProfile(loaded);
-            });
+          const nextUserId = nextSession?.user?.id ?? null;
+
+          if (nextSession?.user && nextUserId) {
+            // Avoid redundant profile fetch when session refreshes for the same user
+            if (lastProfileUserIdRef.current !== nextUserId) {
+              lastProfileUserIdRef.current = nextUserId;
+              void loadUserProfile(nextSession.user).then((loaded) => {
+                if (active) setProfile(loaded);
+              });
+            }
           } else {
+            lastProfileUserIdRef.current = null;
             setProfile(null);
+            setRequestedListingIds([]);
+            setSavedIds(readLocalSavedIds());
             setActiveView('discover');
           }
         });
@@ -135,6 +199,67 @@ export function App() {
       unsubscribeAuth?.();
     };
   }, []);
+
+  // Hydrate requestedListingIds and shortlist when signed into Supabase
+  useEffect(() => {
+    if (dataMode !== 'supabase' || !profile) return;
+    let active = true;
+
+    void fetchMyContactRequests()
+      .then((records) => {
+        if (!active) return;
+        const sentIds = records
+          .filter((r) => r.renterId === profile.id)
+          .map((r) => r.listingId);
+        setRequestedListingIds(Array.from(new Set(sentIds)));
+      })
+      .catch(() => {
+        // Non-fatal; Inquiries modal surfaces detailed errors
+      });
+
+    void fetchSavedListingIds()
+      .then((ids) => {
+        if (!active) return;
+        setSavedIds(ids);
+      })
+      .catch(() => {
+        // Fall back to local shortlist silently until table migration is applied
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [dataMode, profile]);
+
+  // Sync URL query params and support browser Back/Forward
+  useEffect(() => {
+    const handlePopState = () => {
+      isPoppingHistoryRef.current = true;
+      const next = parseUrlState(window.location.search);
+      setFilters(next.filters);
+      setSelectedId(next.selectedId);
+      setActiveView(next.activeView);
+      if (!next.selectedId) {
+        setNearbyFacilities([]);
+        setFocusedFacilityId(null);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (isPoppingHistoryRef.current) {
+      isPoppingHistoryRef.current = false;
+      return;
+    }
+    const nextSearch = serializeUrlState({ filters, selectedId, activeView });
+    if (nextSearch !== window.location.search) {
+      const nextUrl = `${window.location.pathname}${nextSearch}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [filters, selectedId, activeView]);
 
   const repository = useMemo(
     () => createPropertyRepository(dataMode),
@@ -173,11 +298,14 @@ export function App() {
     return loadListings();
   }, [loadListings]);
 
+  const savedIdSet = useMemo(() => new Set(savedIds), [savedIds]);
+
   const filteredListings = useMemo(() => {
     const query = filters.search.trim().toLowerCase();
 
-    return listings.filter((item) => {
+    const matched = listings.filter((item) => {
       if (filters.onlyAvailable && !item.available) return false;
+      if (filters.onlySaved && !savedIdSet.has(item.id)) return false;
       if (filters.bhk !== 'all' && item.bhk !== filters.bhk) return false;
       if (
         filters.propertyType !== 'all' &&
@@ -192,38 +320,79 @@ export function App() {
         return false;
       }
 
-      if (filters.rentRange === 'under-12k' && item.monthlyRent >= 12000) {
+      if (filters.rentRange === 'under-10k' && item.monthlyRent >= 10000) {
         return false;
       }
       if (
-        filters.rentRange === '12k-18k' &&
-        (item.monthlyRent < 12000 || item.monthlyRent > 18000)
+        filters.rentRange === '10k-15k' &&
+        (item.monthlyRent < 10000 || item.monthlyRent > 15000)
       ) {
         return false;
       }
-      if (filters.rentRange === 'above-18k' && item.monthlyRent <= 18000) {
+      if (
+        filters.rentRange === '15k-20k' &&
+        (item.monthlyRent < 15000 || item.monthlyRent > 20000)
+      ) {
+        return false;
+      }
+      if (filters.rentRange === 'above-20k' && item.monthlyRent <= 20000) {
         return false;
       }
 
       if (query) {
-        const haystack =
-          `${item.title} ${item.locality} ${item.landmarkHint} ${item.bhk} ${item.propertyType}`.toLowerCase();
+        const haystack = [
+          item.title,
+          item.locality,
+          item.landmarkHint,
+          item.bhk,
+          item.propertyType,
+          item.description,
+          ...item.amenities,
+        ]
+          .join(' ')
+          .toLowerCase();
         if (!haystack.includes(query)) return false;
       }
 
       return true;
     });
-  }, [listings, filters]);
+
+    if (filters.sort === 'rent-asc') {
+      return [...matched].sort((a, b) => a.monthlyRent - b.monthlyRent);
+    }
+    if (filters.sort === 'rent-desc') {
+      return [...matched].sort((a, b) => b.monthlyRent - a.monthlyRent);
+    }
+    if (filters.sort === 'area-desc') {
+      return [...matched].sort((a, b) => (b.areaSqFt ?? 0) - (a.areaSqFt ?? 0));
+    }
+
+    return matched;
+  }, [listings, filters, savedIdSet]);
 
   const selectedListing = useMemo(
-    () => filteredListings.find((item) => item.id === selectedId) ?? null,
-    [filteredListings, selectedId],
+    () =>
+      selectedId
+        ? listings.find((item) => item.id === selectedId) ?? null
+        : null,
+    [listings, selectedId],
   );
 
   const handleSelectListing = useCallback((id: string) => {
-    setSelectedId(id);
+    setSelectedId((prev) => {
+      if (prev !== id) {
+        const nextSearch = serializeUrlState({
+          filters,
+          selectedId: id,
+          activeView,
+        });
+        window.history.pushState(null, '', `${window.location.pathname}${nextSearch}`);
+        isPoppingHistoryRef.current = true;
+      }
+      return id;
+    });
     setMobileView('list');
-  }, []);
+  }, [filters, activeView]);
 
   const handleCloseDetail = useCallback(() => {
     setSelectedId(null);
@@ -240,16 +409,62 @@ export function App() {
     setRecenterSignal((n) => n + 1);
   }, []);
 
+  const handleToggleSave = useCallback(
+    (id: string) => {
+      const currentlySaved = savedIdSet.has(id);
+      const nextIds = currentlySaved
+        ? savedIds.filter((item) => item !== id)
+        : [id, ...savedIds];
+
+      setSavedIds(nextIds);
+      if (dataMode === 'supabase' && profile) {
+        const op = currentlySaved ? unsaveListing(id) : saveListing(id);
+        void op.catch(() => {
+          // Revert optimistic toggle if DB call fails
+          setSavedIds(savedIds);
+        });
+      } else {
+        writeLocalSavedIds(nextIds);
+      }
+    },
+    [dataMode, profile, savedIdSet, savedIds],
+  );
+
   const handleSignOut = async () => {
-    await signOutUser();
-    setProfile(null);
-    setActiveView('discover');
+    setAuthActionError(null);
+    try {
+      await signOutUser();
+      lastProfileUserIdRef.current = null;
+      setProfile(null);
+      setRequestedListingIds([]);
+      setSavedIds(readLocalSavedIds());
+      setActiveView('discover');
+    } catch (err) {
+      setAuthActionError(
+        err instanceof Error ? err.message : 'Could not sign out cleanly.',
+      );
+    }
   };
 
   const openAuthModal = (message: string | null = null) => {
     setAuthContextMessage(message);
     setAuthModalOpen(true);
   };
+
+  const canAccessOwner = Boolean(
+    profile?.profileVerified &&
+      (profile.accountType === 'owner' || profile.accountType === 'admin'),
+  );
+  const canAccessAdmin = Boolean(
+    profile?.profileVerified && profile.accountType === 'admin',
+  );
+
+  const alreadyRequestedSet = useMemo(() => {
+    if (dataMode === 'supabase') {
+      return new Set(requestedListingIds);
+    }
+    return new Set(demoRequests.map((r) => r.listingId));
+  }, [dataMode, requestedListingIds, demoRequests]);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-[#0F2942] lg:h-screen lg:overflow-hidden">
@@ -262,34 +477,71 @@ export function App() {
         onResetDiscovery={handleResetAll}
         onOpenAuth={() => openAuthModal(null)}
         onOpenInquiries={() => setInquiriesOpen(true)}
+        onOpenProfile={() => setProfileOpen(true)}
         onSignOut={() => void handleSignOut()}
       />
 
-      {(configWarning || (profile && !profile.profileVerified)) && (
+      {(configWarning ||
+        authActionError ||
+        (profile && !profile.profileVerified)) && (
         <div
           role="alert"
           className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 sm:px-6"
         >
-          <div className="mx-auto flex max-w-[1440px] items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-800" />
-            <span>
-              {configWarning ??
-                'Signed in, but your database profile could not be verified. Owner dashboard access stays locked until your profile loads.'}
-            </span>
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-800" />
+              <span>
+                {configWarning ??
+                  authActionError ??
+                  'Signed in, but your database profile could not be verified. Owner dashboard access stays locked until your profile loads.'}
+              </span>
+            </div>
+            {authActionError && (
+              <button
+                type="button"
+                onClick={() => setAuthActionError(null)}
+                className="font-semibold underline cursor-pointer"
+              >
+                Dismiss
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {activeView === 'owner-dashboard' &&
-      profile?.profileVerified &&
-      (profile.accountType === 'owner' || profile.accountType === 'admin') ? (
-        <OwnerDashboard
-          profile={profile}
-          onBackToMap={() => setActiveView('discover')}
-          onListingsMutated={() => {
-            void loadListings();
-          }}
-        />
+      {activeView === 'owner-dashboard' && canAccessOwner && profile ? (
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center p-10 text-sm text-slate-600">
+              Loading Owner Dashboard...
+            </div>
+          }
+        >
+          <OwnerDashboard
+            profile={profile}
+            onBackToMap={() => setActiveView('discover')}
+            onListingsMutated={() => {
+              void loadListings();
+            }}
+          />
+        </Suspense>
+      ) : activeView === 'admin-dashboard' && canAccessAdmin && profile ? (
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center p-10 text-sm text-slate-600">
+              Loading Admin Queue...
+            </div>
+          }
+        >
+          <AdminDashboard
+            profile={profile}
+            onBackToMap={() => setActiveView('discover')}
+            onListingsMutated={() => {
+              void loadListings();
+            }}
+          />
+        </Suspense>
       ) : (
         <>
           <FilterBar
@@ -299,6 +551,7 @@ export function App() {
             onReset={() => setFilters(DEFAULT_FILTERS)}
             totalCount={listings.length}
             filteredCount={filteredListings.length}
+            savedCount={savedIds.length}
           />
 
           {/* Mobile View Switcher (keeps sticky/header compact and map usable) */}
@@ -366,9 +619,12 @@ export function App() {
                   onClose={handleCloseDetail}
                   onRequestContact={(item) => setContactListing(item)}
                   onFacilitiesLoaded={setNearbyFacilities}
-                  alreadyRequested={demoRequests.some(
-                    (r) => r.listingId === selectedListing.id,
-                  )}
+                  onFocusFacility={setFocusedFacilityId}
+                  focusedFacilityId={focusedFacilityId}
+                  onReportListing={(item) => setReportListing(item)}
+                  isSaved={savedIdSet.has(selectedListing.id)}
+                  onToggleSave={handleToggleSave}
+                  alreadyRequested={alreadyRequestedSet.has(selectedListing.id)}
                 />
               ) : (
                 <div className="p-4 space-y-3">
@@ -453,8 +709,9 @@ export function App() {
                         No matching rentals found
                       </h2>
                       <p className="mt-1 max-w-xs text-xs text-slate-600">
-                        Try adjusting or clearing your rent, BHK, or property
-                        type filters to view all available homes in Palam.
+                        {filters.onlySaved
+                          ? 'No saved homes match your current filters. Bookmark homes to compare them here.'
+                          : 'Try adjusting or clearing your rent, BHK, or property type filters to view all available homes in Palam.'}
                       </p>
                       <button
                         type="button"
@@ -471,6 +728,8 @@ export function App() {
                         listing={listing}
                         isSelected={listing.id === selectedId}
                         isHovered={listing.id === hoveredId}
+                        isSaved={savedIdSet.has(listing.id)}
+                        onToggleSave={handleToggleSave}
                         onSelect={handleSelectListing}
                         onHover={setHoveredId}
                       />
@@ -518,8 +777,28 @@ export function App() {
           }
           onSubmit={async (payload) => {
             await repository.submitContactRequest(payload);
-            setDemoRequests((prev) => [payload, ...prev]);
+            if (dataMode === 'supabase') {
+              setRequestedListingIds((prev) =>
+                Array.from(new Set([payload.listingId, ...prev])),
+              );
+            } else {
+              setDemoRequests((prev) => [payload, ...prev]);
+            }
           }}
+        />
+      )}
+
+      {reportListing && (
+        <ReportListingModal
+          key={reportListing.id}
+          listing={reportListing}
+          profile={profile}
+          onClose={() => setReportListing(null)}
+          onRequireAuth={() =>
+            openAuthModal(
+              'Sign in to report a listing so our moderators can review it.',
+            )
+          }
         />
       )}
 
@@ -538,6 +817,19 @@ export function App() {
         profile={profile}
         demoRequests={demoRequests}
         onClose={() => setInquiriesOpen(false)}
+      />
+
+      <ProfileModal
+        isOpen={profileOpen}
+        profile={profile}
+        onClose={() => setProfileOpen(false)}
+        onProfileUpdated={(updates) => {
+          setProfile((prev) =>
+            prev
+              ? { ...prev, fullName: updates.fullName, phone: updates.phone }
+              : prev,
+          );
+        }}
       />
 
       <InfoModal modal={infoModal} onClose={() => setInfoModal(null)} />

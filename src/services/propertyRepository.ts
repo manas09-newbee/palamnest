@@ -2,6 +2,11 @@ import type {
   ApprovalStatus,
   ContactRequestPayload,
   ContactRequestRecord,
+  ContactRequestStatus,
+  DatabasePropertyStatus,
+  ListingReportReason,
+  ListingReportRecord,
+  ListingReportStatus,
   OwnerPropertyInput,
   OwnerPropertyRecord,
   PropertyListing,
@@ -401,7 +406,7 @@ export async function deleteOwnerProperty(
       await client.storage.from(PROPERTY_IMAGES_BUCKET).remove(paths);
     }
   } catch {
-    // Non-fatal: row is already deleted; orphaned files can be swept later
+    // Non-fatal: row is already deleted
   }
 }
 
@@ -502,7 +507,27 @@ interface RawContactRequestRow {
   move_in_window: string;
   household_type: string;
   message: string;
+  status?: string | null;
+  owner_reply?: string | null;
+  owner_shared_phone?: string | null;
+  responded_at?: string | null;
   created_at: string;
+  properties?: { title?: string | null } | Array<{ title?: string | null }> | null;
+}
+
+function normalizeRequestStatus(raw: string | null | undefined): ContactRequestStatus {
+  if (raw === 'responded' || raw === 'closed') return raw;
+  return 'pending';
+}
+
+function extractJoinedTitle(
+  joined: RawContactRequestRow['properties'],
+): string | null {
+  if (!joined) return null;
+  if (Array.isArray(joined)) {
+    return joined[0]?.title?.trim() || null;
+  }
+  return joined.title?.trim() || null;
 }
 
 export async function fetchMyContactRequests(): Promise<ContactRequestRecord[]> {
@@ -511,9 +536,12 @@ export async function fetchMyContactRequests(): Promise<ContactRequestRecord[]> 
     throw new Error('Supabase client is not initialized.');
   }
 
+  // Single relational select joining properties(title)
   const { data, error } = await client
     .from('contact_requests')
-    .select('*')
+    .select(
+      'id, listing_id, renter_id, owner_id, renter_name, move_in_window, household_type, message, status, owner_reply, owner_shared_phone, responded_at, created_at, properties(title)',
+    )
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -521,37 +549,207 @@ export async function fetchMyContactRequests(): Promise<ContactRequestRecord[]> 
   }
 
   const rows = (data ?? []) as RawContactRequestRow[];
-  const listingIds = Array.from(new Set(rows.map((r) => r.listing_id)));
-  const titleMap = new Map<string, string>();
-
-  if (listingIds.length > 0) {
-    const { data: pubRows } = await client
-      .from('public_properties')
-      .select('id, title')
-      .in('id', listingIds);
-    for (const item of (pubRows ?? []) as Array<{ id: string; title: string }>) {
-      titleMap.set(item.id, item.title);
-    }
-
-    const { data: ownRows } = await client
-      .from('properties')
-      .select('id, title')
-      .in('id', listingIds);
-    for (const item of (ownRows ?? []) as Array<{ id: string; title: string }>) {
-      titleMap.set(item.id, item.title);
-    }
-  }
-
   return rows.map((row) => ({
     id: row.id,
     listingId: row.listing_id,
-    listingTitle: titleMap.get(row.listing_id) ?? 'PalamNest Property',
+    listingTitle: extractJoinedTitle(row.properties) ?? 'PalamNest Property',
     renterId: row.renter_id,
     ownerId: row.owner_id,
     renterName: row.renter_name,
     moveInWindow: row.move_in_window,
     householdType: row.household_type,
     message: row.message,
+    status: normalizeRequestStatus(row.status),
+    ownerReply: row.owner_reply ?? '',
+    ownerSharedPhone: row.owner_shared_phone ?? null,
+    respondedAt: row.responded_at ?? null,
     createdAt: row.created_at,
   }));
+}
+
+export async function respondToContactRequest(params: {
+  requestId: string;
+  status: 'responded' | 'closed';
+  ownerReply: string;
+  ownerSharedPhone: string | null;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not initialized.');
+  }
+
+  const cleanPhone = params.ownerSharedPhone?.trim() || null;
+  if (cleanPhone && (cleanPhone.length < 7 || cleanPhone.length > 20)) {
+    throw new Error('Shared phone number must be 7–20 characters.');
+  }
+
+  const { error } = await client
+    .from('contact_requests')
+    .update({
+      status: params.status,
+      owner_reply: params.ownerReply.trim(),
+      owner_shared_phone: cleanPhone,
+    })
+    .eq('id', params.requestId);
+
+  if (error) {
+    throw new Error(`Could not update inquiry: ${error.message}`);
+  }
+}
+
+export async function fetchSavedListingIds(): Promise<string[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('saved_listings')
+    .select('listing_id');
+
+  if (error) {
+    throw new Error(`Could not load saved listings: ${error.message}`);
+  }
+
+  return ((data ?? []) as Array<{ listing_id: string }>).map(
+    (row) => row.listing_id,
+  );
+}
+
+export async function saveListing(listingId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase client is not initialized.');
+
+  const { error } = await client
+    .from('saved_listings')
+    .insert({ listing_id: listingId });
+  if (error && !error.message.toLowerCase().includes('duplicate')) {
+    throw new Error(`Could not save listing: ${error.message}`);
+  }
+}
+
+export async function unsaveListing(listingId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase client is not initialized.');
+
+  const { error } = await client
+    .from('saved_listings')
+    .delete()
+    .eq('listing_id', listingId);
+  if (error) {
+    throw new Error(`Could not remove saved listing: ${error.message}`);
+  }
+}
+
+export async function submitListingReport(params: {
+  listingId: string;
+  reason: ListingReportReason;
+  details: string;
+}): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not initialized.');
+  }
+
+  const { error } = await client.from('listing_reports').insert({
+    listing_id: params.listingId,
+    reason: params.reason,
+    details: params.details.trim(),
+  });
+
+  if (error) {
+    throw new Error(`Could not submit report: ${error.message}`);
+  }
+}
+
+export async function fetchAdminProperties(): Promise<OwnerPropertyRecord[]> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase client is not initialized.');
+
+  const { data, error } = await client
+    .from('properties')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(`Could not load listings for moderation: ${error.message}`);
+  }
+
+  return ((data ?? []) as RawPropertyRow[]).map(mapRowToOwnerProperty);
+}
+
+export async function adminModerateProperty(
+  propertyId: string,
+  status: DatabasePropertyStatus,
+  note: string,
+): Promise<OwnerPropertyRecord> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase client is not initialized.');
+
+  const { data, error } = await client.rpc('admin_moderate_property', {
+    p_property_id: propertyId,
+    p_status: status,
+    p_note: note.trim(),
+  });
+
+  if (error || !data) {
+    throw new Error(
+      `Could not moderate property: ${error?.message ?? 'Unknown error'}`,
+    );
+  }
+
+  return mapRowToOwnerProperty(data as RawPropertyRow);
+}
+
+interface RawListingReportRow {
+  id: string;
+  listing_id: string;
+  reporter_id: string;
+  reason: ListingReportReason;
+  details: string | null;
+  status: ListingReportStatus;
+  created_at: string;
+  properties?: { title?: string | null } | Array<{ title?: string | null }> | null;
+}
+
+export async function fetchAdminReports(): Promise<ListingReportRecord[]> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase client is not initialized.');
+
+  const { data, error } = await client
+    .from('listing_reports')
+    .select(
+      'id, listing_id, reporter_id, reason, details, status, created_at, properties(title)',
+    )
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(`Could not load reports: ${error.message}`);
+  }
+
+  return ((data ?? []) as RawListingReportRow[]).map((row) => ({
+    id: row.id,
+    listingId: row.listing_id,
+    listingTitle: extractJoinedTitle(row.properties) ?? 'PalamNest Property',
+    reporterId: row.reporter_id,
+    reason: row.reason,
+    details: row.details ?? '',
+    status: row.status,
+    createdAt: row.created_at,
+  }));
+}
+
+export async function adminResolveReport(
+  reportId: string,
+  status: ListingReportStatus,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase client is not initialized.');
+
+  const { error } = await client.rpc('admin_resolve_report', {
+    p_report_id: reportId,
+    p_status: status,
+  });
+
+  if (error) {
+    throw new Error(`Could not update report status: ${error.message}`);
+  }
 }

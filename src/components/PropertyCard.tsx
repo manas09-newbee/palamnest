@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Home } from 'lucide-react';
+import { Bookmark, Home } from 'lucide-react';
 import type { PropertyListing } from '../types/property';
 import { formatInr } from '../utils/distance';
 
@@ -7,6 +7,8 @@ interface PropertyCardProps {
   listing: PropertyListing;
   isSelected: boolean;
   isHovered: boolean;
+  isSaved?: boolean;
+  onToggleSave?: (id: string) => void;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }
@@ -15,6 +17,8 @@ export function PropertyCard({
   listing,
   isSelected,
   isHovered,
+  isSaved = false,
+  onToggleSave,
   onSelect,
   onHover,
 }: PropertyCardProps) {
@@ -25,7 +29,7 @@ export function PropertyCard({
     <article
       onMouseEnter={() => onHover(listing.id)}
       onMouseLeave={() => onHover(null)}
-      className={`rounded-xl border bg-white transition-colors ${
+      className={`relative rounded-xl border bg-white transition-colors ${
         isSelected
           ? 'border-[#0F2942] ring-1 ring-[#0F2942]'
           : isHovered
@@ -52,13 +56,15 @@ export function PropertyCard({
             <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400">
               <Home className="h-6 w-6" aria-hidden="true" />
               <span className="text-[11px] font-medium text-slate-500">
-                {listing.isDemo ? 'Sample photo unavailable' : 'No photos uploaded'}
+                {listing.isDemo
+                  ? 'Sample photo unavailable'
+                  : 'No photos uploaded'}
               </span>
             </div>
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 pr-7">
           <div>
             <div className="flex items-center justify-between gap-2 text-xs">
               <span
@@ -66,7 +72,9 @@ export function PropertyCard({
                   listing.isDemo ? 'text-amber-800' : 'text-slate-500'
                 }`}
               >
-                {listing.isDemo ? 'DEMO DATA · Sample listing' : 'Published listing'}
+                {listing.isDemo
+                  ? 'DEMO DATA · Sample listing'
+                  : 'Published listing'}
               </span>
               <span
                 className={`shrink-0 font-semibold ${
@@ -100,6 +108,29 @@ export function PropertyCard({
           </div>
         </div>
       </button>
+
+      {onToggleSave && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleSave(listing.id);
+          }}
+          aria-pressed={isSaved}
+          aria-label={isSaved ? 'Remove from saved homes' : 'Save home'}
+          className={`absolute right-2.5 top-2.5 rounded-lg p-1.5 transition-colors cursor-pointer ${
+            isSaved
+              ? 'text-[#0F2942] bg-slate-100'
+              : 'text-slate-400 hover:text-[#0F2942] hover:bg-slate-100'
+          }`}
+        >
+          <Bookmark
+            className="h-4 w-4"
+            fill={isSaved ? 'currentColor' : 'none'}
+            aria-hidden="true"
+          />
+        </button>
+      )}
     </article>
   );
 }

@@ -1,15 +1,19 @@
+import { useState } from 'react';
+import { Menu, X } from 'lucide-react';
 import type { UserProfile } from '../types/property';
 import type { DataSourceMode } from '../services/supabaseConfig';
+import type { AppActiveView } from '../utils/urlState';
 
 interface HeaderProps {
   mode: DataSourceMode;
   profile: UserProfile | null;
-  activeView: 'discover' | 'owner-dashboard';
-  onChangeView: (view: 'discover' | 'owner-dashboard') => void;
+  activeView: AppActiveView;
+  onChangeView: (view: AppActiveView) => void;
   onSelectNav: (modal: 'privacy' | 'demo') => void;
   onResetDiscovery: () => void;
   onOpenAuth: () => void;
   onOpenInquiries: () => void;
+  onOpenProfile: () => void;
   onSignOut: () => void;
 }
 
@@ -22,19 +26,28 @@ export function Header({
   onResetDiscovery,
   onOpenAuth,
   onOpenInquiries,
+  onOpenProfile,
   onSignOut,
 }: HeaderProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const isOwner = Boolean(
     profile?.profileVerified &&
       (profile.accountType === 'owner' || profile.accountType === 'admin'),
   );
+  const isAdmin = Boolean(
+    profile?.profileVerified && profile.accountType === 'admin',
+  );
+
+  const closeMenu = () => setMobileMenuOpen(false);
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#0F2942] text-white">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <button
           type="button"
           onClick={() => {
+            closeMenu();
             onChangeView('discover');
             onResetDiscovery();
           }}
@@ -62,7 +75,7 @@ export function Header({
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-200"
+          className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-200"
         >
           <button
             type="button"
@@ -83,6 +96,18 @@ export function Header({
               }`}
             >
               Owner Dashboard
+            </button>
+          )}
+
+          {mode === 'supabase' && isAdmin && (
+            <button
+              type="button"
+              onClick={() => onChangeView('admin-dashboard')}
+              className={`hover:text-white hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeView === 'admin-dashboard' ? 'text-white underline' : ''
+              }`}
+            >
+              Admin Queue
             </button>
           )}
 
@@ -115,33 +140,22 @@ export function Header({
           )}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {mode === 'supabase' ? (
             profile ? (
-              <div className="flex items-center gap-3">
-                <span className="hidden sm:inline text-xs text-slate-200 whitespace-nowrap">
+              <div className="hidden md:flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  className="rounded-lg px-2.5 py-1.5 text-xs text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+                >
                   {profile.fullName} ·{' '}
                   <span className="capitalize text-emerald-300 font-semibold">
                     {profile.profileVerified
                       ? profile.accountType
                       : 'profile unverified'}
                   </span>
-                </span>
-                {isOwner && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChangeView(
-                        activeView === 'owner-dashboard'
-                          ? 'discover'
-                          : 'owner-dashboard',
-                      )
-                    }
-                    className="md:hidden rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {activeView === 'owner-dashboard' ? 'Map' : 'Dashboard'}
-                  </button>
-                )}
+                </button>
                 <button
                   type="button"
                   onClick={onSignOut}
@@ -163,13 +177,146 @@ export function Header({
             <button
               type="button"
               onClick={onResetDiscovery}
-              className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+              className="hidden sm:inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
             >
               Reset Map View
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="inline-flex md:hidden items-center justify-center rounded-lg border border-slate-400/40 p-2 text-white hover:bg-white/10 cursor-pointer"
+          >
+            {mobileMenuOpen ? (
+              <X className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
+
+      {/* Mobile navigation drawer */}
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Mobile navigation"
+          className="border-t border-white/15 bg-[#0F2942] px-4 py-3 space-y-1 md:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onChangeView('discover');
+              closeMenu();
+            }}
+            className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+          >
+            Discover Palam
+          </button>
+
+          {mode === 'supabase' && isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                onChangeView('owner-dashboard');
+                closeMenu();
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+            >
+              Owner Dashboard
+            </button>
+          )}
+
+          {mode === 'supabase' && isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                onChangeView('admin-dashboard');
+                closeMenu();
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+            >
+              Admin Queue
+            </button>
+          )}
+
+          {mode === 'supabase' && profile && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenInquiries();
+                  closeMenu();
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+              >
+                Inquiries
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenProfile();
+                  closeMenu();
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+              >
+                Account Profile ({profile.fullName})
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              onSelectNav('privacy');
+              closeMenu();
+            }}
+            className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
+          >
+            Location Privacy
+          </button>
+
+          {mode === 'demo' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectNav('demo');
+                  closeMenu();
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-amber-300 hover:bg-white/10 cursor-pointer"
+              >
+                Demo Data Policy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onResetDiscovery();
+                  closeMenu();
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-emerald-300 hover:bg-white/10 cursor-pointer"
+              >
+                Reset Map View
+              </button>
+            </>
+          )}
+
+          {mode === 'supabase' && profile && (
+            <button
+              type="button"
+              onClick={() => {
+                onSignOut();
+                closeMenu();
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-red-200 hover:bg-white/10 cursor-pointer"
+            >
+              Sign Out
+            </button>
+          )}
+        </nav>
+      )}
     </header>
   );
 }

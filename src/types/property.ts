@@ -8,11 +8,38 @@ export type PropertyType =
 
 export type FurnishingOption = 'Furnished' | 'Semi-Furnished' | 'Unfurnished';
 
-export type RentRangeOption = 'all' | 'under-12k' | '12k-18k' | 'above-18k';
+export type RentRangeOption =
+  | 'all'
+  | 'under-10k'
+  | '10k-15k'
+  | '15k-20k'
+  | 'above-20k';
+
+export type PropertySortOption =
+  | 'newest'
+  | 'rent-asc'
+  | 'rent-desc'
+  | 'area-desc';
 
 export type AccountType = 'renter' | 'owner' | 'admin';
 export type PublicSignupAccountType = 'renter' | 'owner';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'archived';
+export type DatabasePropertyStatus =
+  | 'pending'
+  | 'published'
+  | 'rejected'
+  | 'archived';
+
+export type ContactRequestStatus = 'pending' | 'responded' | 'closed';
+
+export type ListingReportReason =
+  | 'broker_or_spam'
+  | 'already_rented'
+  | 'incorrect_info'
+  | 'privacy_concern'
+  | 'other';
+
+export type ListingReportStatus = 'open' | 'reviewed' | 'dismissed';
 
 export type FacilityCategory =
   | 'transit'
@@ -95,6 +122,8 @@ export interface PropertyFilters {
   propertyType: PropertyType | 'all';
   furnishing: FurnishingOption | 'all';
   onlyAvailable: boolean;
+  sort: PropertySortOption;
+  onlySaved: boolean;
 }
 
 export interface ContactRequestPayload {
@@ -117,6 +146,21 @@ export interface ContactRequestRecord {
   moveInWindow: string;
   householdType: string;
   message: string;
+  status: ContactRequestStatus;
+  ownerReply: string;
+  ownerSharedPhone: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+}
+
+export interface ListingReportRecord {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  reporterId: string;
+  reason: ListingReportReason;
+  details: string;
+  status: ListingReportStatus;
   createdAt: string;
 }
 

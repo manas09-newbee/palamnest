@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Flag,
@@ -28,6 +29,8 @@ interface PropertyDetailPanelProps {
   onFocusFacility?: (facilityId: string | null) => void;
   focusedFacilityId?: string | null;
   onReportListing?: (listing: PropertyListing) => void;
+  isSaved?: boolean;
+  onToggleSave?: (id: string) => void;
   alreadyRequested: boolean;
 }
 
@@ -59,6 +62,8 @@ export function PropertyDetailPanel({
   onFocusFacility,
   focusedFacilityId = null,
   onReportListing,
+  isSaved = false,
+  onToggleSave,
   alreadyRequested,
 }: PropertyDetailPanelProps) {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -221,6 +226,26 @@ export function PropertyDetailPanel({
         </button>
 
         <div className="flex items-center gap-2">
+          {onToggleSave && (
+            <button
+              type="button"
+              onClick={() => onToggleSave(listing.id)}
+              aria-pressed={isSaved}
+              aria-label={isSaved ? 'Remove from saved homes' : 'Save home'}
+              className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                isSaved
+                  ? 'border-[#0F2942] bg-[#0F2942] text-white'
+                  : 'border-slate-200 bg-white text-[#0F2942] hover:bg-slate-50'
+              }`}
+            >
+              <Bookmark
+                className="h-3.5 w-3.5"
+                fill={isSaved ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
+              <span>{isSaved ? 'Saved' : 'Save'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void handleShare()}
