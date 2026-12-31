@@ -4,9 +4,7 @@ import palam1bhkImg from '../assets/images/palam_1bhk_bedroom_1795935962012.jpg'
 import palamStudioImg from '../assets/images/palam_studio_room_1795935962719.jpg';
 import palamExteriorImg from '../assets/images/palam_builder_exterior_1795935963209.jpg';
 
-/** Default map center on Palam, South West Delhi */
-export const PALAM_CENTER: [number, number] = [28.5892, 77.0846];
-export const PALAM_DEFAULT_ZOOM = 14;
+export { PALAM_CENTER, PALAM_DEFAULT_ZOOM } from './palamConstants';
 
 /**
  * Clearly labelled DEMO DATA records (ADR-006).

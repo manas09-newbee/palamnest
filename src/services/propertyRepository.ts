@@ -1,4 +1,3 @@
-import { SAMPLE_LISTINGS } from '../data/palamData';
 import type {
   ApprovalStatus,
   ContactRequestPayload,
@@ -9,7 +8,7 @@ import type {
 } from '../types/property';
 import type { DataSourceMode } from './supabaseConfig';
 import { getSupabaseClient } from './supabaseClient';
-import palamExteriorImg from '../assets/images/palam_builder_exterior_1795935963209.jpg';
+import { isSafeHttpUrl } from '../utils/html';
 
 const PROPERTY_IMAGES_BUCKET = 'property-images';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -26,7 +25,7 @@ export interface PropertyRepository {
   submitContactRequest(payload: ContactRequestPayload): Promise<void>;
 }
 
-interface RawPropertyRow {
+export interface RawPropertyRow {
   id: string;
   owner_id?: string;
   title: string;
@@ -52,20 +51,35 @@ interface RawPropertyRow {
   image_urls?: string[] | null;
   status?: string | null;
   approval_status?: string | null;
+  moderation_note?: string | null;
   created_at?: string | null;
 }
 
-function normalizeApprovalStatus(raw: string | null | undefined): ApprovalStatus {
+export function normalizeApprovalStatus(
+  raw: string | null | undefined,
+): ApprovalStatus {
   if (raw === 'published' || raw === 'approved') return 'approved';
   if (raw === 'rejected') return 'rejected';
   if (raw === 'archived') return 'archived';
   return 'pending';
 }
 
-function mapRowToPropertyListing(row: RawPropertyRow): PropertyListing {
+export function mapRowToPropertyListing(row: RawPropertyRow): PropertyListing {
   const imageUrls = Array.isArray(row.image_urls)
-    ? row.image_urls.filter((u): u is string => typeof u === 'string' && u.length > 0)
+    ? row.image_urls.filter(
+        (u): u is string => typeof u === 'string' && isSafeHttpUrl(u),
+      )
     : [];
+
+  const rawArea = row.area_sq_ft ?? row.area;
+  const areaSqFt =
+    typeof rawArea === 'number' && Number.isFinite(rawArea) && rawArea > 0
+      ? rawArea
+      : null;
+
+  const confirmedAt = row.availability_confirmed_at
+    ? row.availability_confirmed_at.slice(0, 10)
+    : null;
 
   return {
     id: row.id,
@@ -81,41 +95,32 @@ function mapRowToPropertyListing(row: RawPropertyRow): PropertyListing {
     propertyType: row.property_type,
     furnishing: row.furnishing,
     available: Boolean(row.available),
-    availabilityConfirmedAt:
-      row.availability_confirmed_at?.slice(0, 10) ??
-      row.created_at?.slice(0, 10) ??
-      new Date().toISOString().slice(0, 10),
+    availabilityConfirmedAt: confirmedAt,
     approxLat: Number(row.approx_lat),
     approxLng: Number(row.approx_lng),
-    areaSqFt: Number(row.area_sq_ft ?? row.area ?? 600),
-    floorLabel: row.floor_label ?? row.floor ?? 'Residential floor',
-    preferredTenants: row.preferred_tenants ?? 'Families or professionals',
+    areaSqFt,
+    floorLabel: row.floor_label ?? row.floor ?? '',
+    preferredTenants: row.preferred_tenants ?? '',
     amenities: Array.isArray(row.amenities) ? row.amenities : [],
     description: row.description ?? '',
-    images:
-      imageUrls.length > 0
-        ? imageUrls.map((url, idx) => ({
-            url,
-            alt: `${row.title} photo ${idx + 1}`,
-            caption: `Photo ${idx + 1}`,
-          }))
-        : [
-            {
-              url: palamExteriorImg,
-              alt: `${row.title} exterior`,
-              caption: 'Property photo',
-            },
-          ],
+    images: imageUrls.map((url, idx) => ({
+      url,
+      alt: `${row.title} photo ${idx + 1}`,
+      caption: `Photo ${idx + 1}`,
+    })),
     isDemo: false,
   };
 }
 
-function mapRowToOwnerProperty(row: RawPropertyRow): OwnerPropertyRecord {
+export function mapRowToOwnerProperty(
+  row: RawPropertyRow,
+): OwnerPropertyRecord {
   const base = mapRowToPropertyListing(row);
   return {
     ...base,
     ownerId: row.owner_id ?? '',
     approvalStatus: normalizeApprovalStatus(row.approval_status ?? row.status),
+    moderationNote: row.moderation_note?.trim() || undefined,
     createdAt: row.created_at ?? undefined,
   };
 }
@@ -128,17 +133,20 @@ class DemoPropertyRepository implements PropertyRepository {
       throw new DOMException('Aborted', 'AbortError');
     }
 
-    await new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(resolve, 120);
-      signal?.addEventListener(
-        'abort',
-        () => {
-          window.clearTimeout(timer);
-          reject(new DOMException('Aborted', 'AbortError'));
-        },
-        { once: true },
-      );
-    });
+    const [{ SAMPLE_LISTINGS }] = await Promise.all([
+      import('../data/palamData'),
+      new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(resolve, 120);
+        signal?.addEventListener(
+          'abort',
+          () => {
+            window.clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true },
+        );
+      }),
+    ]);
 
     return SAMPLE_LISTINGS;
   }
@@ -160,7 +168,7 @@ class SupabasePropertyRepository implements PropertyRepository {
     let query = client
       .from('public_properties')
       .select('*')
-      .order('availability_confirmed_at', { ascending: false });
+      .order('availability_confirmed_at', { ascending: false, nullsFirst: false });
 
     if (signal) {
       query = query.abortSignal(signal);
@@ -207,7 +215,9 @@ class SupabasePropertyRepository implements PropertyRepository {
   }
 }
 
-export function createPropertyRepository(mode: DataSourceMode): PropertyRepository {
+export function createPropertyRepository(
+  mode: DataSourceMode,
+): PropertyRepository {
   if (mode === 'supabase' && getSupabaseClient()) {
     return new SupabasePropertyRepository();
   }
@@ -255,13 +265,13 @@ export async function createOwnerProperty(
       title: input.title.trim(),
       locality: input.locality.trim(),
       landmark_hint: input.landmarkHint.trim(),
-      monthly_rent: input.monthlyRent,
-      security_deposit: input.securityDeposit,
+      monthly_rent: Math.round(input.monthlyRent),
+      security_deposit: Math.round(input.securityDeposit),
       bhk: input.bhk,
       property_type: input.propertyType,
       furnishing: input.furnishing,
       floor_label: input.floorLabel.trim(),
-      area_sq_ft: input.areaSqFt,
+      area_sq_ft: input.areaSqFt !== null ? Math.round(input.areaSqFt) : null,
       preferred_tenants: input.preferredTenants.trim(),
       amenities: input.amenities,
       description: input.description.trim(),
@@ -299,13 +309,13 @@ export async function updateOwnerProperty(
       title: input.title.trim(),
       locality: input.locality.trim(),
       landmark_hint: input.landmarkHint.trim(),
-      monthly_rent: input.monthlyRent,
-      security_deposit: input.securityDeposit,
+      monthly_rent: Math.round(input.monthlyRent),
+      security_deposit: Math.round(input.securityDeposit),
       bhk: input.bhk,
       property_type: input.propertyType,
       furnishing: input.furnishing,
       floor_label: input.floorLabel.trim(),
-      area_sq_ft: input.areaSqFt,
+      area_sq_ft: input.areaSqFt !== null ? Math.round(input.areaSqFt) : null,
       preferred_tenants: input.preferredTenants.trim(),
       amenities: input.amenities,
       description: input.description.trim(),
@@ -368,17 +378,7 @@ export async function deleteOwnerProperty(
     throw new Error('Supabase client is not initialized.');
   }
 
-  // Clean up any images stored in the owner's property folder (best effort)
-  const folderPath = `${ownerId}/${propertyId}`;
-  const { data: listedFiles } = await client.storage
-    .from(PROPERTY_IMAGES_BUCKET)
-    .list(folderPath);
-
-  if (listedFiles && listedFiles.length > 0) {
-    const paths = listedFiles.map((file) => `${folderPath}/${file.name}`);
-    await client.storage.from(PROPERTY_IMAGES_BUCKET).remove(paths);
-  }
-
+  // Delete the database row FIRST so a DB failure never leaves broken image URLs
   const { error } = await client
     .from('properties')
     .delete()
@@ -387,6 +387,21 @@ export async function deleteOwnerProperty(
 
   if (error) {
     throw new Error(`Could not delete property: ${error.message}`);
+  }
+
+  // Clean up stored photos best-effort after the DB row is removed
+  try {
+    const folderPath = `${ownerId}/${propertyId}`;
+    const { data: listedFiles } = await client.storage
+      .from(PROPERTY_IMAGES_BUCKET)
+      .list(folderPath);
+
+    if (listedFiles && listedFiles.length > 0) {
+      const paths = listedFiles.map((file) => `${folderPath}/${file.name}`);
+      await client.storage.from(PROPERTY_IMAGES_BUCKET).remove(paths);
+    }
+  } catch {
+    // Non-fatal: row is already deleted; orphaned files can be swept later
   }
 }
 

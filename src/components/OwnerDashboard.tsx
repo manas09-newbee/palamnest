@@ -192,7 +192,7 @@ export function OwnerDashboard({
       propertyType: item.propertyType,
       furnishing: item.furnishing,
       floorLabel: item.floorLabel,
-      areaSqFt: String(item.areaSqFt),
+      areaSqFt: item.areaSqFt !== null ? String(item.areaSqFt) : '',
       preferredTenants: item.preferredTenants,
       amenities: item.amenities,
       customAmenity: '',

@@ -47,11 +47,11 @@ export interface PropertyListing {
   propertyType: PropertyType;
   furnishing: FurnishingOption;
   available: boolean;
-  availabilityConfirmedAt: string;
+  availabilityConfirmedAt: string | null;
   /** Approximate public coordinates only (ADR-005). Never exact residential address coordinates. */
   approxLat: number;
   approxLng: number;
-  areaSqFt: number;
+  areaSqFt: number | null;
   floorLabel: string;
   preferredTenants: string;
   amenities: string[];
@@ -63,6 +63,7 @@ export interface PropertyListing {
 export interface OwnerPropertyRecord extends PropertyListing {
   ownerId: string;
   approvalStatus: ApprovalStatus;
+  moderationNote?: string;
   createdAt?: string;
 }
 
@@ -77,7 +78,7 @@ export interface OwnerPropertyInput {
   propertyType: PropertyType;
   furnishing: FurnishingOption;
   floorLabel: string;
-  areaSqFt: number;
+  areaSqFt: number | null;
   preferredTenants: string;
   amenities: string[];
   description: string;
@@ -123,6 +124,7 @@ export interface UserProfile {
   id: string;
   email: string | null;
   fullName: string;
+  phone: string | null;
   accountType: AccountType;
   profileVerified: boolean;
 }

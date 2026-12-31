@@ -7,6 +7,7 @@ import type {
 } from '../types/property';
 import type { DataSourceMode } from '../services/supabaseConfig';
 import { fetchMyContactRequests } from '../services/propertyRepository';
+import { ModalShell } from './ModalShell';
 
 interface InquiriesModalProps {
   isOpen: boolean;
@@ -53,13 +54,12 @@ export function InquiriesModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="inquiries-modal-title"
+    <ModalShell
+      onClose={onClose}
+      ariaLabelledBy="inquiries-modal-title"
+      maxWidthClass="max-w-xl"
     >
-      <div className="flex max-h-[88vh] w-full max-w-xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
+      <div className="flex max-h-[88vh] w-full flex-col">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
             <h2
@@ -190,6 +190,6 @@ export function InquiriesModal({
           )}
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }

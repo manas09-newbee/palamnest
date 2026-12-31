@@ -61,6 +61,9 @@ export function App() {
   const [nearbyFacilities, setNearbyFacilities] = useState<NearbyFacility[]>(
     [],
   );
+  const [focusedFacilityId, setFocusedFacilityId] = useState<string | null>(
+    null,
+  );
 
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
   const [recenterSignal, setRecenterSignal] = useState(0);
@@ -225,6 +228,7 @@ export function App() {
   const handleCloseDetail = useCallback(() => {
     setSelectedId(null);
     setNearbyFacilities([]);
+    setFocusedFacilityId(null);
   }, []);
 
   const handleResetAll = useCallback(() => {
@@ -232,6 +236,7 @@ export function App() {
     setSelectedId(null);
     setHoveredId(null);
     setNearbyFacilities([]);
+    setFocusedFacilityId(null);
     setRecenterSignal((n) => n + 1);
   }, []);
 
@@ -488,6 +493,7 @@ export function App() {
                 mode={dataMode}
                 listings={filteredListings}
                 nearbyFacilities={nearbyFacilities}
+                focusedFacilityId={focusedFacilityId}
                 selectedId={selectedId}
                 hoveredId={hoveredId}
                 onSelectListing={handleSelectListing}

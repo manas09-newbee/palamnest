@@ -80,6 +80,45 @@ export async function signInUser(email: string, password: string): Promise<Sessi
   return data.session;
 }
 
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const trimmed = email.trim();
+  if (!trimmed) {
+    throw new Error('Please enter your email address.');
+  }
+
+  const { error } = await client.auth.resetPasswordForEmail(trimmed, {
+    redirectTo: window.location.origin,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function resendConfirmationEmail(email: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const trimmed = email.trim();
+  if (!trimmed) {
+    throw new Error('Please enter your email address.');
+  }
+
+  const { error } = await client.auth.resend({
+    type: 'signup',
+    email: trimmed,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 export async function signOutUser(): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
@@ -93,6 +132,7 @@ export async function signOutUser(): Promise<void> {
 interface RawProfileRow {
   id: string;
   full_name?: string | null;
+  phone?: string | null;
   account_type?: string | null;
 }
 
@@ -117,6 +157,7 @@ export async function loadUserProfile(user: User): Promise<UserProfile> {
       id: user.id,
       email: user.email ?? null,
       fullName: fallbackDisplayName,
+      phone: null,
       accountType: 'renter',
       profileVerified: false,
     };
@@ -124,7 +165,7 @@ export async function loadUserProfile(user: User): Promise<UserProfile> {
 
   const { data, error } = await client
     .from('profiles')
-    .select('id, full_name, account_type')
+    .select('id, full_name, phone, account_type')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -133,6 +174,7 @@ export async function loadUserProfile(user: User): Promise<UserProfile> {
       id: user.id,
       email: user.email ?? null,
       fullName: fallbackDisplayName,
+      phone: null,
       accountType: 'renter',
       profileVerified: false,
     };
@@ -145,6 +187,7 @@ export async function loadUserProfile(user: User): Promise<UserProfile> {
       id: row.id || user.id,
       email: user.email ?? null,
       fullName: row.full_name?.trim() || fallbackDisplayName,
+      phone: row.phone?.trim() || null,
       accountType: 'renter',
       profileVerified: false,
     };
@@ -154,7 +197,50 @@ export async function loadUserProfile(user: User): Promise<UserProfile> {
     id: row.id,
     email: user.email ?? null,
     fullName: row.full_name?.trim() || fallbackDisplayName,
+    phone: row.phone?.trim() || null,
     accountType: verifiedAccountType,
     profileVerified: true,
+  };
+}
+
+export async function updateUserProfile(
+  userId: string,
+  updates: { fullName: string; phone: string | null },
+): Promise<{ fullName: string; phone: string | null }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const cleanName = updates.fullName.trim();
+  const cleanPhone = updates.phone?.trim() || null;
+
+  if (!cleanName) {
+    throw new Error('Full name cannot be empty.');
+  }
+  if (cleanPhone && (cleanPhone.length < 7 || cleanPhone.length > 20)) {
+    throw new Error('Please enter a valid phone number (7–20 characters).');
+  }
+
+  const { data, error } = await client
+    .from('profiles')
+    .update({
+      full_name: cleanName,
+      phone: cleanPhone,
+    })
+    .eq('id', userId)
+    .select('full_name, phone')
+    .single();
+
+  if (error || !data) {
+    throw new Error(
+      `Could not update profile: ${error?.message ?? 'Unknown error'}`,
+    );
+  }
+
+  const row = data as { full_name?: string | null; phone?: string | null };
+  return {
+    fullName: row.full_name?.trim() || cleanName,
+    phone: row.phone?.trim() || null,
   };
 }

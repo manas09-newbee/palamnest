@@ -2,25 +2,70 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { AlertTriangle, Compass, RefreshCw } from 'lucide-react';
 import type { NearbyFacility, PropertyListing } from '../types/property';
-import { PALAM_CENTER, PALAM_DEFAULT_ZOOM } from '../data/palamData';
+import { PALAM_CENTER, PALAM_DEFAULT_ZOOM } from '../data/palamConstants';
 import { formatInr, formatStraightLineDistance } from '../utils/distance';
-
+import { computeDisplayPositions } from '../utils/mapPositions';
 import type { DataSourceMode } from '../services/supabaseConfig';
 
 interface PalamMapProps {
   mode: DataSourceMode;
   listings: PropertyListing[];
   nearbyFacilities: NearbyFacility[];
+  focusedFacilityId?: string | null;
   selectedId: string | null;
   hoveredId: string | null;
   onSelectListing: (id: string) => void;
   recenterSignal: number;
 }
 
+interface ListingMarkerEntry {
+  marker: L.Marker;
+  pinEl: HTMLDivElement;
+  listing: PropertyListing;
+  position: [number, number];
+}
+
+interface FacilityMarkerEntry {
+  marker: L.Marker;
+  pinEl: HTMLDivElement;
+  facility: NearbyFacility;
+}
+
+function createPricePinElement(listing: PropertyListing): HTMLDivElement {
+  const el = document.createElement('div');
+  el.className = listing.available
+    ? 'palam-price-pin'
+    : 'palam-price-pin is-unavailable';
+  el.setAttribute('role', 'button');
+  el.setAttribute('tabindex', '0');
+  const prefix = listing.isDemo ? 'Demo listing: ' : '';
+  el.setAttribute(
+    'aria-label',
+    `${prefix}${listing.title}, ${formatInr(listing.monthlyRent)} per month`,
+  );
+  el.textContent = formatInr(listing.monthlyRent);
+  return el;
+}
+
+function createFacilityPinElement(facility: NearbyFacility): HTMLDivElement {
+  const el = document.createElement('div');
+  el.className = 'palam-facility-pin';
+  el.setAttribute('title', facility.name);
+  el.textContent = facility.name;
+  return el;
+}
+
+function createFacilityTooltipElement(facility: NearbyFacility): HTMLDivElement {
+  const el = document.createElement('div');
+  el.textContent = `${facility.name} (${facility.kindLabel}) · ${formatStraightLineDistance(facility.distanceKm)}`;
+  return el;
+}
+
 export function PalamMap({
   mode,
   listings,
   nearbyFacilities,
+  focusedFacilityId = null,
   selectedId,
   hoveredId,
   onSelectListing,
@@ -32,6 +77,12 @@ export function PalamMap({
   const listingLayerRef = useRef<L.LayerGroup | null>(null);
   const facilityLayerRef = useRef<L.LayerGroup | null>(null);
   const privacyCircleRef = useRef<L.Circle | null>(null);
+  const markersByIdRef = useRef<Map<string, ListingMarkerEntry>>(new Map());
+  const facilityMarkersRef = useRef<Map<string, FacilityMarkerEntry>>(new Map());
+  const lastPannedIdRef = useRef<string | null>(null);
+  const initialLoadDoneRef = useRef(false);
+  const onSelectListingRef = useRef(onSelectListing);
+  onSelectListingRef.current = onSelectListing;
 
   const [isMapLoading, setIsMapLoading] = useState(true);
   const [tileError, setTileError] = useState(false);
@@ -59,15 +110,19 @@ export function PalamMap({
     );
 
     tileLayer.on('loading', () => {
-      setIsMapLoading(true);
+      if (!initialLoadDoneRef.current) {
+        setIsMapLoading(true);
+      }
     });
     tileLayer.on('tileerror', () => {
       setTileError(true);
       setIsMapLoading(false);
+      initialLoadDoneRef.current = true;
     });
     tileLayer.on('load', () => {
       setTileError(false);
       setIsMapLoading(false);
+      initialLoadDoneRef.current = true;
     });
 
     tileLayer.addTo(map);
@@ -83,6 +138,7 @@ export function PalamMap({
     const settleTimer = window.setTimeout(() => {
       map.invalidateSize({ animate: false });
       setIsMapLoading(false);
+      initialLoadDoneRef.current = true;
     }, 300);
 
     const resizeObserver = new ResizeObserver(() => {
@@ -91,6 +147,9 @@ export function PalamMap({
       }
     });
     resizeObserver.observe(container);
+
+    const markersMap = markersByIdRef.current;
+    const facilityMarkersMap = facilityMarkersRef.current;
 
     return () => {
       window.clearTimeout(settleTimer);
@@ -101,6 +160,9 @@ export function PalamMap({
       listingLayerRef.current = null;
       facilityLayerRef.current = null;
       privacyCircleRef.current = null;
+      markersMap.clear();
+      facilityMarkersMap.clear();
+      lastPannedIdRef.current = null;
     };
   }, []);
 
@@ -110,89 +172,148 @@ export function PalamMap({
     mapRef.current.setView(PALAM_CENTER, PALAM_DEFAULT_ZOOM, { animate: true });
   }, [recenterSignal]);
 
-  // Render rental price markers and approximate privacy zone
+  // Build persistent rental price markers whenever the visible listings change
   useEffect(() => {
-    const map = mapRef.current;
     const layer = listingLayerRef.current;
-    if (!map || !layer) return;
+    if (!layer) return;
 
     layer.clearLayers();
+    markersByIdRef.current.clear();
+
+    const positions = computeDisplayPositions(listings);
+
+    listings.forEach((listing) => {
+      const position = positions.get(listing.id) ?? [
+        listing.approxLat,
+        listing.approxLng,
+      ];
+      const pinEl = createPricePinElement(listing);
+      pinEl.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelectListingRef.current(listing.id);
+        }
+      });
+
+      const icon = L.divIcon({
+        className: 'palam-marker-wrapper',
+        html: pinEl,
+        iconSize: undefined,
+        iconAnchor: [0, 0],
+      });
+
+      const marker = L.marker(position, {
+        icon,
+        zIndexOffset: 100,
+      });
+
+      marker.on('click', () => {
+        onSelectListingRef.current(listing.id);
+      });
+
+      marker.addTo(layer);
+      markersByIdRef.current.set(listing.id, { marker, pinEl, listing, position });
+    });
+  }, [listings]);
+
+  // Lightweight class & z-index updates on hover/selection (zero marker teardown)
+  useEffect(() => {
+    markersByIdRef.current.forEach(({ marker, pinEl, listing }, id) => {
+      const isSelected = id === selectedId;
+      const isHovered = id === hoveredId && !isSelected;
+
+      pinEl.classList.toggle('is-selected', isSelected);
+      pinEl.classList.toggle('is-hovered', isHovered);
+      pinEl.classList.toggle('is-unavailable', !listing.available);
+      pinEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+      marker.setZIndexOffset(isSelected ? 700 : isHovered ? 500 : 100);
+    });
+  }, [listings, selectedId, hoveredId]);
+
+  // Update approximate privacy circle & pan ONLY when selectedId changes (never on hover)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
     if (privacyCircleRef.current) {
       privacyCircleRef.current.remove();
       privacyCircleRef.current = null;
     }
 
-    listings.forEach((listing) => {
-      const isSelected = listing.id === selectedId;
-      const isHovered = listing.id === hoveredId;
-      const statusClass = !listing.available ? 'is-unavailable' : '';
-      const selectedClass = isSelected ? 'is-selected' : '';
-      const hoveredClass = isHovered && !isSelected ? 'is-hovered' : '';
+    if (!selectedId) {
+      lastPannedIdRef.current = null;
+      return;
+    }
 
-      const icon = L.divIcon({
-        className: 'palam-marker-wrapper',
-        html: `<div class="palam-price-pin ${selectedClass} ${hoveredClass} ${statusClass}" role="button" aria-label="Demo listing ${listing.title} ${formatInr(listing.monthlyRent)}">${formatInr(listing.monthlyRent)}</div>`,
-        iconSize: [82, 32],
-        iconAnchor: [41, 16],
-      });
+    const entry = markersByIdRef.current.get(selectedId);
+    if (!entry) return;
 
-      const marker = L.marker([listing.approxLat, listing.approxLng], {
-        icon,
-        zIndexOffset: isSelected ? 700 : isHovered ? 500 : 100,
-      });
+    privacyCircleRef.current = L.circle(entry.position, {
+      radius: 180,
+      color: '#0F2942',
+      weight: 1.5,
+      opacity: 0.6,
+      fillColor: '#15803D',
+      fillOpacity: 0.1,
+    }).addTo(map);
 
-      marker.on('click', () => {
-        onSelectListing(listing.id);
-      });
+    if (lastPannedIdRef.current !== selectedId) {
+      map.panTo(entry.position, { animate: true });
+      lastPannedIdRef.current = selectedId;
+    }
+  }, [selectedId, listings]);
 
-      marker.addTo(layer);
-
-      if (isSelected) {
-        privacyCircleRef.current = L.circle(
-          [listing.approxLat, listing.approxLng],
-          {
-            radius: 180,
-            color: '#0F2942',
-            weight: 1.5,
-            opacity: 0.6,
-            fillColor: '#15803D',
-            fillOpacity: 0.1,
-          },
-        ).addTo(map);
-
-        map.panTo([listing.approxLat, listing.approxLng], { animate: true });
-      }
-    });
-  }, [listings, selectedId, hoveredId, onSelectListing]);
-
-  // Render real OpenStreetMap facilities fetched for the selected property
+  // Render real OpenStreetMap facilities fetched for the selected property (safe DOM nodes)
   useEffect(() => {
     const layer = facilityLayerRef.current;
     if (!layer) return;
 
     layer.clearLayers();
+    facilityMarkersRef.current.clear();
+
     if (!selectedId || nearbyFacilities.length === 0) return;
 
     nearbyFacilities.forEach((facility) => {
+      const pinEl = createFacilityPinElement(facility);
       const icon = L.divIcon({
         className: 'palam-marker-wrapper',
-        html: `<div class="palam-facility-pin" title="${facility.name}">${facility.name}</div>`,
-        iconSize: [150, 24],
-        iconAnchor: [75, 12],
+        html: pinEl,
+        iconSize: undefined,
+        iconAnchor: [0, 0],
       });
 
       const marker = L.marker([facility.lat, facility.lng], {
         icon,
         interactive: true,
+        zIndexOffset: 250,
       });
 
-      marker.bindTooltip(
-        `${facility.name} (${facility.kindLabel}) · ${formatStraightLineDistance(facility.distanceKm)}`,
-        { direction: 'top' },
-      );
+      marker.bindTooltip(createFacilityTooltipElement(facility), {
+        direction: 'top',
+      });
       marker.addTo(layer);
+      facilityMarkersRef.current.set(facility.id, { marker, pinEl, facility });
     });
   }, [nearbyFacilities, selectedId]);
+
+  // Highlight and pan to a facility when clicked from PropertyDetailPanel
+  useEffect(() => {
+    const map = mapRef.current;
+    facilityMarkersRef.current.forEach(({ marker, pinEl }, id) => {
+      const isFocused = id === focusedFacilityId;
+      pinEl.classList.toggle('is-focused', isFocused);
+      marker.setZIndexOffset(isFocused ? 650 : 250);
+      if (isFocused) {
+        marker.openTooltip();
+        if (map) {
+          map.panTo(marker.getLatLng(), { animate: true });
+        }
+      } else {
+        marker.closeTooltip();
+      }
+    });
+  }, [focusedFacilityId, nearbyFacilities]);
 
   const handleRecenter = () => {
     if (!mapRef.current) return;
@@ -202,6 +323,7 @@ export function PalamMap({
   const handleRetryTiles = () => {
     setTileError(false);
     setIsMapLoading(true);
+    initialLoadDoneRef.current = false;
     tileLayerRef.current?.redraw();
   };
 

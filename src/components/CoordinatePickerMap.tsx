@@ -16,6 +16,8 @@ export function CoordinatePickerMap({
   const mapRef = useRef<L.Map | null>(null);
   const circleRef = useRef<L.Circle | null>(null);
   const markerRef = useRef<L.CircleMarker | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -52,7 +54,7 @@ export function CoordinatePickerMap({
     map.on('click', (event: L.LeafletMouseEvent) => {
       const nextLat = Number(event.latlng.lat.toFixed(5));
       const nextLng = Number(event.latlng.lng.toFixed(5));
-      onChange(nextLat, nextLng);
+      onChangeRef.current(nextLat, nextLng);
     });
 
     mapRef.current = map;

@@ -43,6 +43,7 @@ export function PropertyCard({
             <img
               src={coverImage.url}
               alt={coverImage.alt}
+              loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setImageError(true)}
               className="h-full w-full object-cover"
@@ -51,7 +52,7 @@ export function PropertyCard({
             <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400">
               <Home className="h-6 w-6" aria-hidden="true" />
               <span className="text-[11px] font-medium text-slate-500">
-                Sample photo
+                {listing.isDemo ? 'Sample photo unavailable' : 'No photos uploaded'}
               </span>
             </div>
           )}
@@ -65,7 +66,7 @@ export function PropertyCard({
                   listing.isDemo ? 'text-amber-800' : 'text-slate-500'
                 }`}
               >
-                {listing.isDemo ? 'DEMO DATA · Sample listing' : 'Approved listing'}
+                {listing.isDemo ? 'DEMO DATA · Sample listing' : 'Published listing'}
               </span>
               <span
                 className={`shrink-0 font-semibold ${
