@@ -27,7 +27,7 @@ Google AI Studio's Build workflow supports importing an existing GitHub reposito
 ## Rules for AI coding agents
 
 - Read `README.md`, `PROJECT_PLAN.md`, and `docs/DECISIONS.md` before making architectural changes.
-- Keep the MVP scope limited to map-first rental discovery. Do not add Replace Me, AI calls, WhatsApp automation, payments, or paid inspection workflows.
+- Keep the MVP scope limited to map-first rental discovery. Do not add AI calls, WhatsApp automation, payments, or paid inspection workflows.
 - Never commit credentials, API keys, service-role secrets, or private owner data.
 - Keep demo property data visibly labelled as demonstration content.
 - Do not invent real listings, owner names, or live availability.

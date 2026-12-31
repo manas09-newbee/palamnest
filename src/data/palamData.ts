@@ -1,8 +1,8 @@
 import type { PropertyListing } from '../types/property';
-import palam2bhkImg from '../assets/images/palam_2bhk_living_1795935961562.jpg';
-import palam1bhkImg from '../assets/images/palam_1bhk_bedroom_1795935962012.jpg';
-import palamStudioImg from '../assets/images/palam_studio_room_1795935962719.jpg';
-import palamExteriorImg from '../assets/images/palam_builder_exterior_1795935963209.jpg';
+import palam2bhkImg from '../assets/images/palam_2bhk_living_1795935961562.webp';
+import palam1bhkImg from '../assets/images/palam_1bhk_bedroom_1795935962012.webp';
+import palamStudioImg from '../assets/images/palam_studio_room_1795935962719.webp';
+import palamExteriorImg from '../assets/images/palam_builder_exterior_1795935963209.webp';
 
 export { PALAM_CENTER, PALAM_DEFAULT_ZOOM } from './palamConstants';
 

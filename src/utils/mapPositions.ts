@@ -42,18 +42,19 @@ export function computeDisplayPositions<T extends CoordinateItem>(
       continue;
     }
 
+    // Sort deterministically by id BEFORE summing floats so output is bit-exact across input orders
+    const sorted = [...group].sort((a, b) => a.id.localeCompare(b.id));
+
     const avgLat =
-      group.reduce((sum, item) => sum + item.approxLat, 0) / group.length;
+      sorted.reduce((sum, item) => sum + item.approxLat, 0) / sorted.length;
     const avgLng =
-      group.reduce((sum, item) => sum + item.approxLng, 0) / group.length;
+      sorted.reduce((sum, item) => sum + item.approxLng, 0) / sorted.length;
 
     // Slightly widen ring for larger groups so price pills stay readable
-    const latRadius = 0.00042 + Math.max(0, group.length - 4) * 0.00008;
+    const latRadius = 0.00042 + Math.max(0, sorted.length - 4) * 0.00008;
     const cosLat = Math.max(0.2, Math.cos((avgLat * Math.PI) / 180));
     const lngRadius = latRadius / cosLat;
 
-    // Sort deterministically by id so layout stays stable across hovers/renders
-    const sorted = [...group].sort((a, b) => a.id.localeCompare(b.id));
     sorted.forEach((item, idx) => {
       const angle = (2 * Math.PI * idx) / sorted.length - Math.PI / 2;
       positions.set(item.id, [
