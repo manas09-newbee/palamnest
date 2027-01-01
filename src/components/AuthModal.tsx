@@ -76,8 +76,8 @@ function AuthModalInner({
         : 'Reset Renter Password'
       : formMode === 'register'
         ? isOwnerPortal
-          ? 'Register as Property Owner'
-          : 'Create Renter Account'
+          ? 'Property Owner Sign Up'
+          : 'Renter Sign Up'
         : isOwnerPortal
           ? 'Property Owner Sign In'
           : 'Renter Sign In';
@@ -392,7 +392,7 @@ function AuthModalInner({
                     : 'text-slate-600 hover:text-[#0F2942]'
                 }`}
               >
-                {isOwnerPortal ? 'Register as Owner' : 'Create Account'}
+                Sign Up
               </button>
             </div>
           )}
@@ -537,11 +537,7 @@ function AuthModalInner({
                 Back to Sign In
               </button>
             ) : (
-              <span className="text-[11px] text-slate-500">
-                {isOwnerPortal
-                  ? 'Owners submit & pin flats on the map'
-                  : 'Admins may use either portal'}
-              </span>
+              <span />
             )}
             <div className="flex items-center gap-2.5">
               <button
@@ -554,7 +550,7 @@ function AuthModalInner({
               <button
                 type="submit"
                 disabled={loading || isDemoMode}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer ${
+                className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer ${
                   isOwnerPortal
                     ? 'bg-emerald-700 hover:bg-emerald-600'
                     : 'bg-[#0F2942] hover:bg-[#173B5E]'
@@ -563,13 +559,9 @@ function AuthModalInner({
                 {loading
                   ? 'Please wait...'
                   : formMode === 'login'
-                    ? isOwnerPortal
-                      ? 'Owner Sign In'
-                      : 'Renter Sign In'
+                    ? 'Sign In'
                     : formMode === 'register'
-                      ? isOwnerPortal
-                        ? 'Create Owner'
-                        : 'Create Renter'
+                      ? 'Sign Up'
                       : 'Send Reset Link'}
               </button>
             </div>

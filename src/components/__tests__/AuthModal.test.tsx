@@ -13,12 +13,18 @@ vi.mock('../../services/authService', () => ({
   resendConfirmationEmail: vi.fn(),
 }));
 
+function getSubmitButton(): HTMLButtonElement {
+  const btn = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (!btn) throw new Error('Submit button not found');
+  return btn;
+}
+
 describe('AuthModal segregated Renter / Property Owner portals', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('opens directly to the Property Owner portal and allows switching to Renter', () => {
+  it('opens directly to Property Owner portal with simple Sign In/Sign Up labels and no footer hint', () => {
     render(
       <AuthModal
         isOpen={true}
@@ -32,14 +38,27 @@ describe('AuthModal segregated Renter / Property Owner portals', () => {
     expect(
       screen.getByRole('heading', { name: /Property Owner Sign In/i }),
     ).toBeInTheDocument();
+    expect(getSubmitButton()).toHaveTextContent('Sign In');
     expect(
-      screen.getByRole('button', { name: /Owner Sign In/i }),
-    ).toBeInTheDocument();
+      screen.queryByText(/Owners submit & pin flats on the map/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Admins may use either portal/i),
+    ).not.toBeInTheDocument();
 
+    // Switch to Sign Up tab -> simplified label without redundant Owner prefix
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Up' }));
+    expect(
+      screen.getByRole('heading', { name: /Property Owner Sign Up/i }),
+    ).toBeInTheDocument();
+    expect(getSubmitButton()).toHaveTextContent('Sign Up');
+
+    // Switch portal to Renter
     fireEvent.click(screen.getByRole('button', { name: /Renter/i }));
     expect(
-      screen.getByRole('heading', { name: /Renter Sign In/i }),
+      screen.getByRole('heading', { name: /Renter Sign Up/i }),
     ).toBeInTheDocument();
+    expect(getSubmitButton()).toHaveTextContent('Sign Up');
   });
 
   it('shows honest Demo Mode notice and disables submission when Supabase is not configured', () => {
@@ -54,9 +73,7 @@ describe('AuthModal segregated Renter / Property Owner portals', () => {
     );
 
     expect(screen.getByRole('note')).toHaveTextContent(/Demo Mode/i);
-    expect(
-      screen.getByRole('button', { name: /Owner Sign In/i }),
-    ).toBeDisabled();
+    expect(getSubmitButton()).toBeDisabled();
   });
 
   it('signs out and offers 1-click switch when a Renter logs into the Property Owner portal', async () => {
@@ -91,7 +108,7 @@ describe('AuthModal segregated Renter / Property Owner portals', () => {
     fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'secret123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Owner Sign In/i }));
+    fireEvent.click(getSubmitButton());
 
     expect(
       await screen.findByText(/registered as a Renter account/i),
@@ -143,7 +160,7 @@ describe('AuthModal segregated Renter / Property Owner portals', () => {
     fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'secret123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Owner Sign In/i }));
+    fireEvent.click(getSubmitButton());
 
     await waitFor(() => {
       expect(onAuthSuccess).toHaveBeenCalledWith(ownerProfile, 'owner');
