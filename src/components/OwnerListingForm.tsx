@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { LocateFixed } from 'lucide-react';
 import type {
   BhkOption,
   FurnishingOption,
@@ -74,6 +75,62 @@ export function OwnerListingForm({
   const [uploadingImages, setUploadingImages] = useState(false);
   const [newlyUploadedUrls, setNewlyUploadedUrls] = useState<string[]>([]);
   const [stagedRemovalUrls, setStagedRemovalUrls] = useState<string[]>([]);
+  const [locating, setLocating] = useState(false);
+  const [pinNotice, setPinNotice] = useState<string | null>(null);
+
+  const handlePinNearMyLocation = () => {
+    setPinNotice(null);
+    if (!navigator.geolocation) {
+      setPinNotice(
+        'Location services are not available in this browser. Click or drag the pin on the map instead.',
+      );
+      return;
+    }
+
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        // Round to 3 decimals (~100m grid) to preserve residential privacy (ADR-005)
+        const roundedLat = Number(position.coords.latitude.toFixed(3));
+        const roundedLng = Number(position.coords.longitude.toFixed(3));
+
+        if (
+          roundedLat < PALAM_BOUNDS.minLat ||
+          roundedLat > PALAM_BOUNDS.maxLat ||
+          roundedLng < PALAM_BOUNDS.minLng ||
+          roundedLng > PALAM_BOUNDS.maxLng
+        ) {
+          setPinNotice(
+            'Your detected location is outside Palam. Please select a Palam zone preset or drag the pin on the map.',
+          );
+          return;
+        }
+
+        setForm((prev) => ({
+          ...prev,
+          approxLat: String(roundedLat),
+          approxLng: String(roundedLng),
+        }));
+        setPinNotice(
+          'Pin placed near your approximate area (rounded to ~100 m for privacy). Drag the pin to adjust.',
+        );
+      },
+      (geoErr) => {
+        setLocating(false);
+        if (geoErr.code === geoErr.PERMISSION_DENIED) {
+          setPinNotice(
+            'Location permission denied. Pick a Palam zone preset or click/drag the pin directly on the map.',
+          );
+        } else {
+          setPinNotice(
+            'Could not detect your location. Please click or drag the pin on the map.',
+          );
+        }
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+    );
+  };
 
   const parsedLat = Number(form.approxLat);
   const parsedLng = Number(form.approxLng);
@@ -555,16 +612,64 @@ export function OwnerListingForm({
 
       {/* Approximate Map Coordinates */}
       <div className="space-y-3 border-t border-slate-200 pt-4">
-        <div>
-          <span className="block text-xs font-semibold text-slate-700">
-            Approximate map coordinates (click map to set general Palam zone)
-          </span>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Place the pin near your street/sector rather than directly on your
-            exact house. Public map pins are rounded &amp; slightly offset for
-            privacy.
-          </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <span className="block text-xs font-semibold text-slate-700">
+              Pin approximate property zone on map (click or drag pin)
+            </span>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Place the pin near your street/sector rather than directly on your
+              exact house. Public map pins are rounded &amp; slightly offset for
+              privacy.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={locating}
+            onClick={handlePinNearMyLocation}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-emerald-700/30 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+          >
+            <LocateFixed className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+            {locating ? 'Locating...' : 'Pin near my location'}
+          </button>
         </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {LOCALITY_PRESETS.map((preset) => {
+            const isSelected = form.locality === preset.name;
+            return (
+              <button
+                key={preset.name}
+                type="button"
+                onClick={() => {
+                  setPinNotice(null);
+                  setForm((prev) => ({
+                    ...prev,
+                    locality: preset.name,
+                    approxLat: String(preset.lat),
+                    approxLng: String(preset.lng),
+                  }));
+                }}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'border-[#0F2942] bg-[#0F2942] text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {preset.name}
+              </button>
+            );
+          })}
+        </div>
+
+        {pinNotice && (
+          <p
+            role="status"
+            className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950"
+          >
+            {pinNotice}
+          </p>
+        )}
 
         <CoordinatePickerMap
           lat={mapLat}
@@ -576,6 +681,7 @@ export function OwnerListingForm({
               approxLng: String(lng),
             }))
           }
+          onOutOfBounds={(msg) => setPinNotice(msg || null)}
         />
 
         <div className="grid grid-cols-2 gap-3">

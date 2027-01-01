@@ -111,4 +111,20 @@ describe('App discovery flows (Demo Mode)', () => {
       await screen.findByText(/Demo contact request recorded/i),
     ).toBeInTheDocument();
   });
+
+  it('renders segregated Renter Login and Owner Login buttons opening the matching portal', async () => {
+    render(<App />);
+    await screen.findByText(/Sunlit 2 BHK Builder Floor/i);
+
+    expect(
+      screen.getByRole('button', { name: 'Renter Login' }),
+    ).toBeInTheDocument();
+    const ownerBtn = screen.getByRole('button', { name: 'Owner Login' });
+    expect(ownerBtn).toBeInTheDocument();
+
+    fireEvent.click(ownerBtn);
+    expect(
+      screen.getByRole('heading', { name: /Property Owner Sign In/i }),
+    ).toBeInTheDocument();
+  });
 });

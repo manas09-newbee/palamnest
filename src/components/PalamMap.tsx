@@ -328,7 +328,7 @@ export function PalamMap({
   };
 
   return (
-    <div className="relative flex-1 w-full min-h-[460px] lg:min-h-0 bg-slate-100">
+    <div className="isolate z-0 relative flex-1 w-full min-h-[460px] lg:min-h-0 bg-slate-100">
       <div
         ref={containerRef}
         className="absolute inset-0 h-full w-full"

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
-import type { UserProfile } from '../types/property';
+import { Building2, Menu, UserRound, X } from 'lucide-react';
+import type { PublicSignupAccountType, UserProfile } from '../types/property';
 import type { DataSourceMode } from '../services/supabaseConfig';
 import type { AppActiveView } from '../utils/urlState';
 
@@ -11,7 +11,7 @@ interface HeaderProps {
   onChangeView: (view: AppActiveView) => void;
   onSelectNav: (modal: 'privacy' | 'demo') => void;
   onResetDiscovery: () => void;
-  onOpenAuth: () => void;
+  onOpenAuth: (portal: PublicSignupAccountType) => void;
   onOpenInquiries: () => void;
   onOpenProfile: () => void;
   onSignOut: () => void;
@@ -46,6 +46,7 @@ export function Header({
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <button
           type="button"
+          data-brand-logo="true"
           onClick={() => {
             closeMenu();
             onChangeView('discover');
@@ -75,7 +76,7 @@ export function Header({
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-200"
+          className="palam-intro-reveal hidden md:flex items-center gap-5 text-sm font-medium text-slate-200"
         >
           <button
             type="button"
@@ -140,54 +141,66 @@ export function Header({
           )}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {mode === 'supabase' ? (
-            profile ? (
-              <div className="hidden md:flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="rounded-lg px-2.5 py-1.5 text-xs text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  {profile.fullName} ·{' '}
-                  <span className="capitalize text-emerald-300 font-semibold">
-                    {profile.profileVerified
-                      ? profile.accountType
-                      : 'profile unverified'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="rounded-lg border border-slate-400/50 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Sign Out
-                </button>
-              </div>
-            ) : (
+        <div className="palam-intro-reveal flex items-center gap-2 shrink-0">
+          {profile ? (
+            <div className="hidden md:flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={onOpenAuth}
-                className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+                onClick={onOpenProfile}
+                className="rounded-lg px-2.5 py-1.5 text-xs text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
               >
-                Sign In / Register
+                {profile.fullName} ·{' '}
+                <span className="capitalize text-emerald-300 font-semibold">
+                  {profile.profileVerified
+                    ? profile.accountType
+                    : 'profile unverified'}
+                </span>
               </button>
-            )
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="rounded-lg border border-slate-400/50 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Sign Out
+              </button>
+            </div>
           ) : (
-            <button
-              type="button"
-              onClick={onResetDiscovery}
-              className="hidden sm:inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
-            >
-              Reset Map View
-            </button>
+            <div className="hidden sm:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenAuth('renter')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/60 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                Renter Login
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenAuth('owner')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
+              >
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Owner Login
+              </button>
+              {mode === 'demo' && (
+                <button
+                  type="button"
+                  onClick={onResetDiscovery}
+                  className="hidden xl:inline-flex rounded-lg border border-slate-400/40 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Reset Map
+                </button>
+              )}
+            </div>
           )}
 
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={
+              mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'
+            }
             className="inline-flex md:hidden items-center justify-center rounded-lg border border-slate-400/40 p-2 text-white hover:bg-white/10 cursor-pointer"
           >
             {mobileMenuOpen ? (
@@ -203,8 +216,35 @@ export function Header({
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="border-t border-white/15 bg-[#0F2942] px-4 py-3 space-y-1 md:hidden"
+          className="border-t border-white/15 bg-[#0F2942] px-4 py-3 space-y-1.5 md:hidden"
         >
+          {!profile && (
+            <div className="grid grid-cols-2 gap-2 pb-2 border-b border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenAuth('renter');
+                  closeMenu();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300/60 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 cursor-pointer"
+              >
+                <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                Renter Login
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenAuth('owner');
+                  closeMenu();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-600 cursor-pointer"
+              >
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Owner Login
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => {

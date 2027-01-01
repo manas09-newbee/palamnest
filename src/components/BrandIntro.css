@@ -1,0 +1,294 @@
+/* =========================================================
+   PalamNest - Cinematic Title Card -> Header Dock Intro
+   Inspired by OLQInsight's FLIP BrandIntro choreography
+   ========================================================= */
+
+/* Lock scrolling briefly while title card holds center stage */
+html[data-intro-phase='title'],
+html[data-intro-phase='title'] body {
+  overflow: hidden;
+}
+
+/* Hide permanent header logo while flying title mark is in transit */
+html[data-intro-phase='title'] [data-brand-logo='true'],
+html[data-intro-phase='docking'] [data-brand-logo='true'] {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+html[data-intro-phase='done'] [data-brand-logo='true'] {
+  opacity: 1;
+}
+
+/* Stage non-map UI elements underneath for a cohesive fade-and-rise reveal */
+html[data-intro-phase='title'] .palam-intro-reveal {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+html[data-intro-phase='docking'] .palam-intro-reveal {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 720ms cubic-bezier(0.22, 1, 0.36, 1) 240ms,
+    transform 720ms cubic-bezier(0.22, 1, 0.36, 1) 240ms;
+}
+
+/* Keep Leaflet map container free of CSS transforms so tile/pin projection stays exact */
+html[data-intro-phase='title'] .palam-intro-map {
+  opacity: 0;
+}
+
+html[data-intro-phase='docking'] .palam-intro-map {
+  opacity: 1;
+  transition: opacity 780ms cubic-bezier(0.22, 1, 0.36, 1) 320ms;
+}
+
+/* =========================================================
+   Full-Viewport Navy Title Card Overlay
+   ========================================================= */
+
+.palam-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+}
+
+.palam-intro-overlay.is-docking {
+  pointer-events: none;
+  cursor: default;
+}
+
+.palam-intro-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #163a5c 0%,
+    #0f2942 56%,
+    #081a2b 100%
+  );
+  opacity: 1;
+  transition: opacity 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.palam-intro-overlay.is-docking .palam-intro-backdrop {
+  opacity: 0;
+}
+
+/* Subtle emerald corner framing brackets */
+.palam-intro-frame {
+  position: absolute;
+  inset: clamp(18px, 4vw, 44px);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.985);
+  transition:
+    opacity 680ms ease,
+    transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.palam-intro-overlay.is-hold .palam-intro-frame {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.palam-intro-overlay.is-docking .palam-intro-frame {
+  opacity: 0;
+  transform: scale(1.02);
+  transition:
+    opacity 380ms ease,
+    transform 480ms ease;
+}
+
+.palam-intro-corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: rgba(52, 211, 153, 0.55);
+  border-style: solid;
+  border-width: 0;
+}
+
+.palam-intro-corner.tl {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+
+.palam-intro-corner.tr {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+
+.palam-intro-corner.bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+
+.palam-intro-corner.br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+/* Flying PalamNest brand mark (pin-house SVG + wordmark) */
+.palam-intro-logo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 6vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  white-space: nowrap;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.palam-intro-logo-svg {
+  width: 1.05em;
+  height: 1.05em;
+  flex-shrink: 0;
+}
+
+/* Companion eyebrow, emerald rule, tagline & skip hint */
+.palam-intro-caption-top,
+.palam-intro-caption-bottom {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  width: min(90vw, 540px);
+}
+
+.palam-intro-eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: clamp(0.66rem, 1.35vw, 0.78rem);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 600ms ease 140ms,
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1) 140ms;
+}
+
+.palam-intro-overlay.is-hold .palam-intro-eyebrow {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.palam-intro-overlay.is-docking .palam-intro-eyebrow {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 320ms ease, transform 360ms ease;
+}
+
+.palam-intro-rule {
+  height: 2px;
+  width: min(160px, 40vw);
+  margin: 0 auto 12px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #15803d 18%,
+    #34d399 50%,
+    #15803d 82%,
+    transparent 100%
+  );
+  transform: scaleX(0);
+  opacity: 0;
+  transition:
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1) 200ms,
+    opacity 500ms ease 200ms;
+}
+
+.palam-intro-overlay.is-hold .palam-intro-rule {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.palam-intro-overlay.is-docking .palam-intro-rule {
+  transform: scaleX(0.4);
+  opacity: 0;
+  transition: opacity 300ms ease, transform 360ms ease;
+}
+
+.palam-intro-tagline {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(0.64rem, 1.3vw, 0.76rem);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 600ms ease 260ms,
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1) 260ms;
+}
+
+.palam-intro-overlay.is-hold .palam-intro-tagline {
+  opacity: 0.95;
+  transform: translateY(0);
+}
+
+.palam-intro-overlay.is-docking .palam-intro-tagline {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 300ms ease, transform 360ms ease;
+}
+
+.palam-intro-skip {
+  position: fixed;
+  bottom: clamp(20px, 4vh, 36px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.7);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease 400ms;
+}
+
+.palam-intro-overlay.is-hold .palam-intro-skip {
+  opacity: 1;
+}
+
+.palam-intro-overlay.is-docking .palam-intro-skip {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palam-intro-overlay {
+    display: none !important;
+  }
+}

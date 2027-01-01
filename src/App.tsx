@@ -26,6 +26,7 @@ import { AuthModal } from './components/AuthModal';
 import { InquiriesModal } from './components/InquiriesModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ReportListingModal } from './components/ReportListingModal';
+import { BrandIntro } from './components/BrandIntro';
 import {
   createPropertyRepository,
   fetchMyContactRequests,
@@ -50,6 +51,7 @@ import type {
   NearbyFacility,
   PropertyFilters,
   PropertyListing,
+  PublicSignupAccountType,
   UserProfile,
 } from './types/property';
 
@@ -133,6 +135,8 @@ export function App() {
   );
   const [infoModal, setInfoModal] = useState<ActiveInfoModal>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authPortal, setAuthPortal] =
+    useState<PublicSignupAccountType>('renter');
   const [authContextMessage, setAuthContextMessage] = useState<string | null>(
     null,
   );
@@ -446,7 +450,11 @@ export function App() {
     }
   };
 
-  const openAuthModal = (message: string | null = null) => {
+  const openAuthModal = (
+    portal: PublicSignupAccountType = 'renter',
+    message: string | null = null,
+  ) => {
+    setAuthPortal(portal);
     setAuthContextMessage(message);
     setAuthModalOpen(true);
   };
@@ -468,6 +476,7 @@ export function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-[#0F2942] lg:h-screen lg:overflow-hidden">
+      <BrandIntro />
       <Header
         mode={dataMode}
         profile={profile}
@@ -475,7 +484,7 @@ export function App() {
         onChangeView={setActiveView}
         onSelectNav={(type) => setInfoModal(type)}
         onResetDiscovery={handleResetAll}
-        onOpenAuth={() => openAuthModal(null)}
+        onOpenAuth={(portal) => openAuthModal(portal, null)}
         onOpenInquiries={() => setInquiriesOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}
         onSignOut={() => void handleSignOut()}
@@ -544,18 +553,20 @@ export function App() {
         </Suspense>
       ) : (
         <>
-          <FilterBar
-            mode={dataMode}
-            filters={filters}
-            onChange={setFilters}
-            onReset={() => setFilters(DEFAULT_FILTERS)}
-            totalCount={listings.length}
-            filteredCount={filteredListings.length}
-            savedCount={savedIds.length}
-          />
+          <div className="palam-intro-reveal">
+            <FilterBar
+              mode={dataMode}
+              filters={filters}
+              onChange={setFilters}
+              onReset={() => setFilters(DEFAULT_FILTERS)}
+              totalCount={listings.length}
+              filteredCount={filteredListings.length}
+              savedCount={savedIds.length}
+            />
+          </div>
 
           {/* Mobile View Switcher (keeps sticky/header compact and map usable) */}
-          <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
+          <div className="palam-intro-reveal flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
             <div className="inline-flex rounded-lg bg-slate-100 p-1">
               <button
                 type="button"
@@ -609,7 +620,7 @@ export function App() {
             {/* Left column: Synchronized list or selected property detail */}
             <section
               aria-label="Rental listings and property details"
-              className={`w-full border-r border-slate-200 bg-slate-50 lg:block lg:h-full lg:w-[460px] lg:shrink-0 lg:overflow-y-auto xl:w-[500px] ${
+              className={`palam-intro-reveal w-full border-r border-slate-200 bg-slate-50 lg:block lg:h-full lg:w-[460px] lg:shrink-0 lg:overflow-y-auto xl:w-[500px] ${
                 mobileView === 'list' ? 'block flex-1' : 'hidden'
               }`}
             >
@@ -742,7 +753,7 @@ export function App() {
             {/* Right column: Interactive Palam Map */}
             <section
               aria-label="Palam Delhi interactive rental map"
-              className={`relative flex-1 min-h-[460px] lg:h-full lg:min-h-0 ${
+              className={`palam-intro-map relative flex-1 min-h-[460px] lg:h-full lg:min-h-0 ${
                 mobileView === 'map'
                   ? 'flex flex-col'
                   : 'hidden lg:flex lg:flex-col'
@@ -772,6 +783,7 @@ export function App() {
           onClose={() => setContactListing(null)}
           onRequireAuth={() =>
             openAuthModal(
+              'renter',
               'Sign in or create a renter account to send a private contact request to this property owner.',
             )
           }
@@ -796,6 +808,7 @@ export function App() {
           onClose={() => setReportListing(null)}
           onRequireAuth={() =>
             openAuthModal(
+              'renter',
               'Sign in to report a listing so our moderators can review it.',
             )
           }
@@ -804,10 +817,22 @@ export function App() {
 
       <AuthModal
         isOpen={authModalOpen}
+        mode={dataMode}
+        initialPortal={authPortal}
         contextMessage={authContextMessage}
         onClose={() => setAuthModalOpen(false)}
-        onAuthSuccess={() => {
+        onAuthSuccess={(verifiedProfile, portal) => {
+          lastProfileUserIdRef.current = verifiedProfile.id;
+          setProfile(verifiedProfile);
           void loadListings();
+          if (
+            portal === 'owner' &&
+            verifiedProfile.profileVerified &&
+            (verifiedProfile.accountType === 'owner' ||
+              verifiedProfile.accountType === 'admin')
+          ) {
+            setActiveView('owner-dashboard');
+          }
         }}
       />
 
