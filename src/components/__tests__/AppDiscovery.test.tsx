@@ -112,17 +112,25 @@ describe('App discovery flows (Demo Mode)', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders segregated Renter Login and Owner Login buttons opening the matching portal', async () => {
+  it('renders a single Sign In button in the header and segregates roles inside the modal', async () => {
     render(<App />);
     await screen.findByText(/Sunlit 2 BHK Builder Floor/i);
 
     expect(
-      screen.getByRole('button', { name: 'Renter Login' }),
-    ).toBeInTheDocument();
-    const ownerBtn = screen.getByRole('button', { name: 'Owner Login' });
-    expect(ownerBtn).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Renter Login' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Owner Login' }),
+    ).not.toBeInTheDocument();
 
-    fireEvent.click(ownerBtn);
+    const signInBtn = screen.getByRole('button', { name: 'Sign In' });
+    fireEvent.click(signInBtn);
+
+    expect(
+      screen.getByRole('heading', { name: /Renter Sign In/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Property Owner/i }));
     expect(
       screen.getByRole('heading', { name: /Property Owner Sign In/i }),
     ).toBeInTheDocument();

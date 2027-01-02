@@ -484,7 +484,7 @@ export function App() {
         onChangeView={setActiveView}
         onSelectNav={(type) => setInfoModal(type)}
         onResetDiscovery={handleResetAll}
-        onOpenAuth={(portal) => openAuthModal(portal, null)}
+        onOpenAuth={() => openAuthModal('renter', null)}
         onOpenInquiries={() => setInquiriesOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}
         onSignOut={() => void handleSignOut()}
